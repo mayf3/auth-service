@@ -11,6 +11,7 @@ import { usersRouter } from './routes/users.js';
 import { rolesRouter } from './routes/roles.js';
 import { oauthRouter } from './routes/oauth.js';
 import { oauthHumanRouter } from './routes/oauth-human.js';
+import { decisionConfirmationRouter } from './routes/decision-confirmations.js';
 import { mobileCallbackRouter, oauthBrowserRouter } from './routes/oauth-browser.js';
 import { AUTH_PUBLIC_ORIGIN } from './lib/oauth/v1/browser-login.js';
 import { wellKnownRouter } from './routes/well-known.js';
@@ -139,6 +140,7 @@ app.use('/api/auth', authRouter);
 // ─── OAuth 2.0 Token Endpoint ──────────────────────────────────────────────
 
 app.use('/oauth', oauthHumanRouter);
+app.use('/oauth', decisionConfirmationRouter);
 app.use('/oauth', oauthBrowserRouter);
 app.use('/oauth', oauthRouter);
 
