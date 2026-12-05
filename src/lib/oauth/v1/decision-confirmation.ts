@@ -167,7 +167,6 @@ export function signV1WorkflowDecisionHumanToken(
   const token = jwt.sign(claims, privateKey, {
     algorithm: 'RS256',
     keyid: active.kid,
-    noTimestamp: true,
   });
   return {
     access_token: token,
@@ -253,7 +252,6 @@ export function signV1DecisionConfirmationProof(
   const proofJwt = jwt.sign(claims, privateKey, {
     algorithm: 'RS256',
     keyid: active.kid,
-    noTimestamp: true,
   });
   return {
     verifier_authority_ref: `v1.jws.${proofJwt}`,
