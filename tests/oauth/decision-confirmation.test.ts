@@ -105,6 +105,8 @@ test('human V1 access token mints workflow_decision_human token and RS256 decisi
   assert.equal(decoded.token_use, WORKFLOW_DECISION_HUMAN_TOKEN_USE);
   assert.equal(decoded.scope, WORKFLOW_DECISION_SCOPES);
   assert.deepEqual(decoded.act, { sub: PROXY_ID });
+  assert.equal(typeof decoded.iat, 'number');
+  assert.equal(decoded.iat, decoded.nbf);
 
   const minted = signV1DecisionConfirmationProof({
     humanPrincipalId: HUMAN_ID,
@@ -113,6 +115,8 @@ test('human V1 access token mints workflow_decision_human token and RS256 decisi
   });
   assert.ok(minted.verifier_authority_ref.startsWith('v1.jws.'));
   const verifiedProof = verifyV1DecisionConfirmationProof(minted.verifier_authority_ref);
+  assert.equal(typeof verifiedProof.iat, 'number');
+  assert.equal(verifiedProof.iat, verifiedProof.nbf);
   assert.equal(verifiedProof.sub, HUMAN_ID);
   assert.equal(verifiedProof.token_use, DECISION_CONFIRMATION_TOKEN_USE);
   assert.equal(verifiedProof.question_id, SAMPLE_BODY.questionId);
