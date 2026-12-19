@@ -47,7 +47,7 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
   const control = path.join(dir, 'control');
   const destination = path.join(recipient, 'owner-inquiry.client.json');
   const url = 'postgresql://oi_test@127.0.0.1:' + port + '/oi_test?connection_limit=3';
-  const env = { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: url,
+  const env = { LC_ALL: 'C', PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: url,
     OWNER_INQUIRY_CONTROL_DIR: control, OWNER_INQUIRY_PERSONAL_DIR: recipient };
   const originalWarn = console.warn;
   const logs: string[] = [];
