@@ -14,69 +14,31 @@ import {
   registryRow, requireState, resource, scope, transition, verifyProjection,
   type Mandate, type Receipt, type Store, type Target,
 } from '../src/lib/oauth/v1/owner-inquiry.js';
+import {
+  checkedDirectory, createOnce, credentialSchema, filename, LocalCustody, readProtected, syncDir,
+} from './owner-inquiry-custody-v1.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const filename = 'owner-inquiry.client.json';
 const staged = 'pending.owner-inquiry.client.json';
 const approvalSchema = z.object({
   operation_id: z.string().uuid(), plan_sha256: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 const commands = z.enum(['identify', 'plan', 'apply', 'readback']);
 type Command = z.infer<typeof commands>;
-type Settings = { control: string; recipient: string; source: string };
 type Client = NonNullable<Awaited<ReturnType<typeof verifyProjection>>>;
-const security = fs.constants.O_NOFOLLOW;
+type Settings = { control: string; recipient: string; source: string };
 
-function checkedDirectory(value: string) {
-  requireState(path.isAbsolute(value) && path.resolve(value) === fs.realpathSync(value)
-    && path.resolve(value) !== path.resolve(root)
-    && !path.resolve(value).startsWith(path.resolve(root) + path.sep), 'DIRECTORY_REFUSED');
-  for (let d = path.resolve(value); d !== path.dirname(d); d = path.dirname(d)) {
-    requireState(!fs.existsSync(path.join(d, '.git')), 'GIT_DIRECTORY_REFUSED');
-  }
-  const stat = fs.lstatSync(value);
-  requireState(stat.isDirectory() && stat.uid === process.getuid?.()
-    && (stat.mode & 0o7777) === 0o700, 'DIRECTORY_REFUSED');
-  const exact = fs.lstatSync(value, { bigint: true });
-  return { path: path.resolve(value), dev: String(exact.dev), ino: String(exact.ino),
-    birth: String(exact.birthtimeNs), uid: String(exact.uid) };
-}
-function custodyBinding({ control, recipient }: Settings) {
+function custodyBinding({ control, recipient }: Settings, local?: LocalCustody) {
   const staging = checkedDirectory(control);
-  const delivery = checkedDirectory(recipient);
+  const delivery = local ? local.inspect().directory : checkedDirectory(recipient);
   requireState(staging.dev === delivery.dev && staging.ino !== delivery.ino, 'CUSTODY_DIRECTORY_REFUSED');
-  return digest({ staging, delivery, filename });
+  return digest({ staging, delivery, filename, ...(local && { channel: 'local-fd-v1' }) });
 }
-function readProtected(file: string) {
-  const fd = fs.openSync(file, fs.constants.O_RDONLY | security | fs.constants.O_NONBLOCK);
-  try {
-    const stat = fs.fstatSync(fd);
-    requireState(stat.isFile() && stat.nlink === 1 && stat.uid === process.getuid?.()
-      && (stat.mode & 0o7777) === 0o600 && stat.size <= 16384, 'FILE_REFUSED');
-    const source = fs.readFileSync(fd, 'utf8').trim();
-    const value: unknown = JSON.parse(source);
-    requireState(JSON.stringify(value) === source, 'NON_CANONICAL_JSON');
-    return value;
-  } finally { fs.closeSync(fd); }
-}
-function syncDir(location: string) {
-  const fd = fs.openSync(location, fs.constants.O_RDONLY | security | fs.constants.O_DIRECTORY);
-  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-}
-function createOnce(dir: string, name: string, content: unknown) {
-  const fd = fs.openSync(path.join(dir, name),
-    fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | security, 0o600);
-  try {
-    fs.writeFileSync(fd, JSON.stringify(content), 'utf8');
-    fs.fsyncSync(fd);
-  } finally { fs.closeSync(fd); }
-  syncDir(dir);
-}
-function verifyCustody(file: string, target: Target, client: Client) {
-  const credential = z.object({ connector_subject: z.literal(target.principal_id),
-    client_id: z.literal(target.client_id), client_secret: z.string().regex(/^[a-zA-Z0-9_-]{43}$/),
-  }).strict().parse(readProtected(file));
-  requireState(verifyClientSecret(credential.client_secret, client.secretHash), 'CUSTODY_REFUSED');
+function verifyCustody(value: unknown, target: Target, verifier: string) {
+  const credential = credentialSchema.parse(value);
+  requireState(credential.connector_subject === target.principal_id && credential.client_id === target.client_id
+    && verifyClientSecret(credential.client_secret, verifier), 'CUSTODY_REFUSED');
+  return credential;
 }
 
 function artifacts() {
@@ -164,7 +126,7 @@ async function mutate(tx: Store, m: Mandate, control: string, client: Client | n
   } });
 }
 
-async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
+async function execute(db: PrismaClient, settings: Settings, cmd: Command, local?: LocalCustody) {
   if (cmd === 'identify') return db.$transaction(async (tx) => {
     await tx.$executeRaw`SET TRANSACTION READ ONLY`;
     return identity(tx, settings);
@@ -175,8 +137,18 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
   const approval = cmd === 'plan' ? null : approvalSchema.parse(readProtected(path.join(control, 'approval.json')));
   const sourceFile = path.join(control, staged);
   const destination = path.join(recipient, filename);
-  const custody_sha256 = m.phase === 'registry' || m.phase === 'revoke' ? null : custodyBinding(settings);
+  const bound = m.phase !== 'registry' && m.phase !== 'revoke';
+  requireState(!local || bound, 'CONFIGURATION_REFUSED');
+  const custody_sha256 = bound ? custodyBinding(settings, local) : null;
+  const verifyFile = (staging: boolean, client: Client) => {
+    if (local && !staging) {
+      requireState(!fs.lstatSync(sourceFile, { throwIfNoEntry: false }), 'DELIVERY_UNKNOWN');
+    }
+    const data = staging ? readProtected(sourceFile) : local ? local.readback() : readProtected(destination);
+    verifyCustody(data, m.target, client.secretHash);
+  };
   let publish = false;
+  let verifier = '';
   const result = await db.$transaction(async (tx) => {
     if (cmd === 'apply') {
       await tx.$executeRaw`SET LOCAL lock_timeout = '2000ms'`;
@@ -212,7 +184,7 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
       'STALE_OR_CONFLICTING_REPLAY');
       if (stage === 'supply' || stage === 'deliver' || stage === 'acknowledge') {
         requireState(client);
-        verifyCustody(stage === 'supply' ? sourceFile : destination, m.target, client);
+        verifyFile(stage === 'supply', client);
       }
       return { ...witness(match), status: 'readback' };
     }
@@ -222,17 +194,18 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
     const intent = transition(m, stage);
     if (m.phase === 'deliver' || m.phase === 'acknowledge') {
       requireState(client);
-      verifyCustody(m.phase === 'deliver' ? sourceFile : destination, m.target, client);
+      verifyFile(m.phase === 'deliver', client);
+      if (local && m.phase === 'deliver') verifier = client.secretHash;
     }
     if (m.phase === 'supply' || m.phase === 'deliver') {
-      requireState(!fs.existsSync(destination), 'EXISTING_CUSTODY');
+      requireState(local ? !local.inspect().file : !fs.existsSync(destination), 'EXISTING_CUSTODY');
     }
     if (m.phase === 'supply') requireState(!fs.existsSync(sourceFile), 'EXISTING_CUSTODY');
     const unaffected_sha256 = await unaffected(tx, m.target);
     const plan_sha256 = digest({ ...intent, unaffected_sha256, custody_sha256 });
     if (!approval) return { status: 'plan', operation_id: m.operation_id, plan_sha256 };
     requireState(approval.operation_id === m.operation_id && approval.plan_sha256 === plan_sha256, 'PLAN_REFUSED');
-    if (custody_sha256) requireState(custodyBinding(settings) === custody_sha256, 'CUSTODY_DRIFT');
+    if (custody_sha256) requireState(custodyBinding(settings, local) === custody_sha256, 'CUSTODY_DRIFT');
     createOnce(control, m.phase + '.attempt.json', approval);
     await mutate(tx, m, control, client);
     const after = await verifyProjection(tx, m.target, m.phase);
@@ -244,7 +217,7 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
     }
     if (m.phase === 'supply') {
       requireState(after);
-      verifyCustody(sourceFile, m.target, after);
+      verifyFile(true, after);
     }
     const timestamp = Date.now();
     checkMandate(m, previous, timestamp);
@@ -256,19 +229,26 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
     requireState(isDeepStrictEqual((await history(tx)).at(-1), receipt), 'AUDIT_WRITE_REFUSED');
     await verifyProjection(tx, m.target, m.phase);
     requireState(await unaffected(tx, m.target) === unaffected_sha256, 'NON_TARGET_DRIFT');
-    if (custody_sha256) requireState(custodyBinding(settings) === custody_sha256, 'CUSTODY_DRIFT');
+    if (custody_sha256) requireState(custodyBinding(settings, local) === custody_sha256, 'CUSTODY_DRIFT');
     publish = m.phase === 'deliver';
     return { status: 'committed', operation_id: m.operation_id, phase: m.phase, plan_sha256 };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 10000 });
   // Only the original successful delivery commit can release custody. Any
   // ambiguity requires readback or revocation. Never redisplay or regenerate.
   if (publish) {
-    requireState(Date.now() < m.expires_at, 'DELIVERY_UNKNOWN');
-    requireState(custodyBinding(settings) === custody_sha256, 'DELIVERY_UNKNOWN');
-    fs.linkSync(sourceFile, destination);
-    syncDir(recipient);
-    fs.unlinkSync(sourceFile);
-    syncDir(control);
+    try {
+      requireState(Date.now() < m.expires_at && custodyBinding(settings, local) === custody_sha256, 'DELIVERY_UNKNOWN');
+      if (local) {
+        local.release(verifyCustody(readProtected(sourceFile), m.target, verifier), m.expires_at);
+      } else {
+        fs.linkSync(sourceFile, destination);
+        syncDir(recipient);
+      }
+      fs.unlinkSync(sourceFile);
+      syncDir(control);
+    } catch { throw new InquiryRefusal('DELIVERY_UNKNOWN'); }
+  } else {
+    local?.finish();
   }
   return result;
 }
@@ -278,9 +258,13 @@ async function main() {
   const cmd = commands.parse(process.argv[2]);
   const settings = { control: process.env.OWNER_INQUIRY_CONTROL_DIR ?? '',
     recipient: process.env.OWNER_INQUIRY_PERSONAL_DIR ?? '', source: artifacts() };
+  const mode = process.env.OWNER_INQUIRY_CUSTODY;
+  requireState(mode === undefined ? process.env.OWNER_INQUIRY_RECIPIENT_UID === undefined
+    : mode === 'local-fd-v1' && cmd !== 'identify', 'CONFIGURATION_REFUSED');
+  const local = mode ? new LocalCustody(settings.recipient) : undefined;
   const db = new PrismaClient({ log: [] });
   try {
-    const result = await execute(db, settings, cmd);
+    const result = await execute(db, settings, cmd, local);
     process.stdout.write(JSON.stringify(result) + '\n');
   } finally { await db.$disconnect(); }
 }
