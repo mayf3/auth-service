@@ -547,3 +547,19 @@ key whose public JWK alone is retained. No real credential or grant is supplied.
 The prior freeze review coordinates remain historical provenance. The #94
 implementation record and independent review bind this additive source delta;
 they do not declare deployed version or downstream runtime conformance.
+
+## 1.16.0 — 2026-12-19
+
+- Extends `svc-workflow.accepted_principal_types` from `["agent"]` to
+  `["agent", "service"]` so `svc-workflow` can authenticate as a dedicated
+  `SERVICE` principal (with `agent_id = null`, `scope = workflow.execute`)
+  when calling `agent-core` system notification routes (`OWNER_FOLLOWUP` and
+  unified `SERVICE` cutover), while preserving backward compatibility for
+  existing `agent` principals and delegated OBO flows.
+- Advances coherent contract linkage `1.15.0 -> 1.16.0` across manifest,
+  registry, manifest schema, fixtures, metadata, runtime allowlist, and tests.
+- Adds signed positive fixture `direct-service-svc-workflow` and fail-closed
+  negative fixtures `svc-workflow-service-agent-id-forbidden` and
+  `svc-workflow-service-missing-grant`, plus idempotent Prisma migration
+  `20261219000100_svc_workflow_accept_service_principal`.
+

@@ -60,12 +60,23 @@ test('V1 Direct signer uses frozen issuer, TTL, RS256, kid, and V0 wire names', 
   assert.equal('azp' in claims, false);
 });
 
-test('V1 Direct signer generates unique jti and rejects first-wave Service issuance', () => {
+test('V1 Direct signer generates unique jti, accepts Service on svc-workflow, and rejects Service on Agent-only adc-v2', () => {
   const first = signV1DirectMachineToken(params);
   const second = signV1DirectMachineToken(params);
   assert.notEqual(first.claims.jti, second.claims.jti);
+  const serviceSigned = signV1DirectMachineToken({
+    ...params,
+    principalType: 'service',
+    agentId: null,
+    scope: 'workflow.execute',
+  });
+  const serviceClaims = verifyV1DirectMachineToken(serviceSigned.token, 'svc-workflow');
+  assert.equal(serviceClaims.principal_type, 'service');
+  assert.equal('agent_id' in serviceClaims, false);
   assert.throws(() => signV1DirectMachineToken({
     ...params,
+    audience: 'adc-v2',
+    scope: 'adc.read',
     principalType: 'service',
     agentId: null,
   }), /not accepted/);

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "design_id": "MINIMAL_AUTH_FOUNDATION_V1",
-  "contract_version": "1.15.0",
+  "contract_version": "1.16.0",
   "lifecycle": {
     "contract_bundle_freeze": {
       "status": "frozen",
@@ -17,9 +17,16 @@
     },
     "consumer_migration": {
       "status": "not_started",
-      "first_wave_scope": ["auth-service", "svc-workflow", "svc-okr", "adc-v2", "svc-forum"],
+      "first_wave_scope": [
+        "auth-service",
+        "svc-workflow",
+        "svc-okr",
+        "adc-v2",
+        "svc-forum"
+      ],
       "legacy_out_of_scope": [
-        "workflow-todo", "llm-todo",
+        "workflow-todo",
+        "llm-todo",
         "openclaw-credential-broker-candidate"
       ],
       "in_scope_ready": false,
@@ -28,7 +35,7 @@
   },
   "exact_issuer": "auth-service",
   "token_version": "v1",
-  "audience_registry_version": "1.15.0",
+  "audience_registry_version": "1.16.0",
   "signing": {
     "algorithm": "RS256",
     "jwks_path": "/.well-known/jwks.json",
@@ -86,19 +93,26 @@
     "human_access": {
       "token_use": "access",
       "type": "access",
-      "principal_types": ["user"],
+      "principal_types": [
+        "user"
+      ],
       "refresh_credential_allowed": true
     },
     "direct_machine_access": {
       "token_use": "access",
       "type": "access",
-      "principal_types": ["agent", "service"],
+      "principal_types": [
+        "agent",
+        "service"
+      ],
       "refresh_credential_allowed": false
     },
     "delegated_access": {
       "token_use": "workflow_obo",
       "type": "access",
-      "principal_types": ["agent"],
+      "principal_types": [
+        "agent"
+      ],
       "refresh_credential_allowed": false
     }
   },
@@ -151,7 +165,11 @@
   "human_session_refresh_contract_version": "1.0.0",
   "v0_compatibility": {
     "status": "wire-compatible-frozen-contract",
-    "machine_claims_retained": ["client_id", "jti", "nbf"],
+    "machine_claims_retained": [
+      "client_id",
+      "jti",
+      "nbf"
+    ],
     "direct_token_use": "access",
     "delegated_token_use": "workflow_obo",
     "supersedes_v0": false

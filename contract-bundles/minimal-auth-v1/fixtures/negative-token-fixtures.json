@@ -1,11 +1,15 @@
 {
-  "contract_version": "1.15.0",
+  "contract_version": "1.16.0",
   "cases": [
     {
       "name": "human-forbidden-scope",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "okr.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "okr.read"
+        }
       ],
       "expected_error": "PROFILE_FORBIDDEN_CLAIM"
     },
@@ -13,7 +17,11 @@
       "name": "human-ungranted-audience",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/human_audience_grants", "value": [] }
+        {
+          "op": "set",
+          "path": "/authorization_context/human_audience_grants",
+          "value": []
+        }
       ],
       "expected_error": "AUDIENCE_NOT_GRANTED"
     },
@@ -21,7 +29,11 @@
       "name": "direct-noncanonical-double-space",
       "base_fixture": "direct-agent-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "workflow.execute  workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.execute  workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -29,7 +41,11 @@
       "name": "direct-duplicate-scope",
       "base_fixture": "direct-agent-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -37,7 +53,11 @@
       "name": "direct-wrong-namespace",
       "base_fixture": "direct-agent-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "forum.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "forum.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -48,7 +68,9 @@
         {
           "op": "set",
           "path": "/authorization_context/machine_access_grants/svc-workflow",
-          "value": ["workflow.read"]
+          "value": [
+            "workflow.read"
+          ]
         }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
@@ -57,7 +79,11 @@
       "name": "direct-silent-downscope-rejected",
       "base_fixture": "direct-agent-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read"
+        }
       ],
       "expected_error": "SCOPE_OUTPUT_MISMATCH"
     },
@@ -68,7 +94,9 @@
         {
           "op": "set",
           "path": "/claims/act",
-          "value": { "sub": "40000000-0000-4000-8000-000000000001" }
+          "value": {
+            "sub": "40000000-0000-4000-8000-000000000001"
+          }
         }
       ],
       "expected_error": "PROFILE_FORBIDDEN_CLAIM"
@@ -77,7 +105,11 @@
       "name": "obo-proxy-client-mismatch",
       "base_fixture": "obo-adc-v2-to-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/azp", "value": "other-proxy-client" }
+        {
+          "op": "set",
+          "path": "/claims/azp",
+          "value": "other-proxy-client"
+        }
       ],
       "expected_error": "OBO_PROXY_CLIENT_MISMATCH"
     },
@@ -88,7 +120,9 @@
         {
           "op": "set",
           "path": "/authorization_context/accepted_subject_audiences",
-          "value": ["svc-forum"]
+          "value": [
+            "svc-forum"
+          ]
         }
       ],
       "expected_error": "SUBJECT_AUDIENCE_NOT_ACCEPTED"
@@ -97,7 +131,11 @@
       "name": "obo-partial-proxy-grant-rejected",
       "base_fixture": "obo-adc-v2-to-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "workflow.execute workflow.read" },
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.execute workflow.read"
+        },
         {
           "op": "set",
           "path": "/authorization_context/requested_scope",
@@ -106,12 +144,17 @@
         {
           "op": "set",
           "path": "/authorization_context/original_machine_access_grants/svc-workflow",
-          "value": ["workflow.execute", "workflow.read"]
+          "value": [
+            "workflow.execute",
+            "workflow.read"
+          ]
         },
         {
           "op": "set",
           "path": "/authorization_context/proxy_delegation_grants/svc-workflow",
-          "value": ["workflow.read"]
+          "value": [
+            "workflow.read"
+          ]
         }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
@@ -128,12 +171,18 @@
         {
           "op": "set",
           "path": "/authorization_context/original_machine_access_grants/svc-workflow",
-          "value": ["workflow.execute", "workflow.read"]
+          "value": [
+            "workflow.execute",
+            "workflow.read"
+          ]
         },
         {
           "op": "set",
           "path": "/authorization_context/proxy_delegation_grants/svc-workflow",
-          "value": ["workflow.execute", "workflow.read"]
+          "value": [
+            "workflow.execute",
+            "workflow.read"
+          ]
         }
       ],
       "expected_error": "SCOPE_OUTPUT_MISMATCH"
@@ -142,7 +191,11 @@
       "name": "invalid-time-order",
       "base_fixture": "direct-agent-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/nbf", "value": 1784300001 }
+        {
+          "op": "set",
+          "path": "/claims/nbf",
+          "value": 1784300001
+        }
       ],
       "expected_error": "INVALID_TIME_ORDER"
     },
@@ -150,7 +203,11 @@
       "name": "human-ttl-exceeded",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/exp", "value": 1784300901 }
+        {
+          "op": "set",
+          "path": "/claims/exp",
+          "value": 1784300901
+        }
       ],
       "expected_error": "TOKEN_TTL_EXCEEDED"
     },
@@ -158,7 +215,11 @@
       "name": "direct-svc-okr-forbidden-product-role",
       "base_fixture": "direct-agent-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/product_role", "value": "okr-owner" }
+        {
+          "op": "set",
+          "path": "/claims/product_role",
+          "value": "okr-owner"
+        }
       ],
       "expected_error": "PROFILE_FORBIDDEN_CLAIM"
     },
@@ -166,7 +227,11 @@
       "name": "direct-svc-okr-wrong-namespace",
       "base_fixture": "direct-agent-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "adc.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "adc.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -189,7 +254,9 @@
         {
           "op": "set",
           "path": "/claims/act",
-          "value": { "sub": "40000000-0000-4000-8000-000000000001" }
+          "value": {
+            "sub": "40000000-0000-4000-8000-000000000001"
+          }
         }
       ],
       "expected_error": "PROFILE_FORBIDDEN_CLAIM"
@@ -270,8 +337,16 @@
       "name": "direct-notification-agent-principal-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/principal_type", "value": "agent" },
-        { "op": "set", "path": "/claims/agent_id", "value": "agent-notification-attempt" }
+        {
+          "op": "set",
+          "path": "/claims/principal_type",
+          "value": "agent"
+        },
+        {
+          "op": "set",
+          "path": "/claims/agent_id",
+          "value": "agent-notification-attempt"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -279,7 +354,11 @@
       "name": "direct-notification-human-access-rejected",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-core-notification-ingress-v1" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-core-notification-ingress-v1"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -287,7 +366,11 @@
       "name": "direct-notification-obo-delegation-rejected",
       "base_fixture": "obo-adc-v2-to-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-core-notification-ingress-v1" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-core-notification-ingress-v1"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -295,7 +378,11 @@
       "name": "direct-notification-wrong-audience",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "notification-ingress" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "notification-ingress"
+        }
       ],
       "expected_error": "UNKNOWN_AUDIENCE"
     },
@@ -303,7 +390,11 @@
       "name": "direct-notification-foreign-scope-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "auth.identity.provision" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "auth.identity.provision"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -311,7 +402,11 @@
       "name": "direct-notification-unregistered-scope-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "notification.send" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "notification.send"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -319,7 +414,11 @@
       "name": "direct-notification-wildcard-scope-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -327,7 +426,11 @@
       "name": "direct-notification-namespace-wildcard-scope-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "notification.*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "notification.*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -335,7 +438,11 @@
       "name": "direct-notification-partial-grant-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/machine_access_grants/agent-core-notification-ingress-v1", "value": [] }
+        {
+          "op": "set",
+          "path": "/authorization_context/machine_access_grants/agent-core-notification-ingress-v1",
+          "value": []
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -343,9 +450,21 @@
       "name": "direct-notification-cross-audience-grant-reuse",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "svc-auth" },
-        { "op": "set", "path": "/claims/scope", "value": "auth.identity.provision" },
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "auth.identity.provision" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "svc-auth"
+        },
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "auth.identity.provision"
+        },
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "auth.identity.provision"
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -353,7 +472,11 @@
       "name": "direct-notification-extra-requested-scope-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "notification.deliver notification.send" }
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "notification.deliver notification.send"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -361,7 +484,11 @@
       "name": "direct-session-messaging-service-principal-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-session-messaging" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-session-messaging"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -369,7 +496,11 @@
       "name": "direct-session-messaging-human-access-rejected",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-session-messaging" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-session-messaging"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -377,7 +508,11 @@
       "name": "direct-session-messaging-obo-delegation-rejected",
       "base_fixture": "obo-adc-v2-to-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-session-messaging" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-session-messaging"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -385,7 +520,11 @@
       "name": "direct-session-messaging-wrong-audience",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-session-send" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-session-send"
+        }
       ],
       "expected_error": "UNKNOWN_AUDIENCE"
     },
@@ -393,7 +532,11 @@
       "name": "direct-session-messaging-foreign-namespace-scope-rejected",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "session.send" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "session.send"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -401,7 +544,11 @@
       "name": "direct-session-messaging-alias-scope-rejected",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.session.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.session.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -409,7 +556,11 @@
       "name": "direct-session-messaging-wildcard-scope-rejected",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -417,7 +568,11 @@
       "name": "direct-session-messaging-namespace-wildcard-scope-rejected",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -425,7 +580,11 @@
       "name": "direct-session-messaging-partial-grant-rejected",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/machine_access_grants/agent-session-messaging", "value": [] }
+        {
+          "op": "set",
+          "path": "/authorization_context/machine_access_grants/agent-session-messaging",
+          "value": []
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -433,9 +592,21 @@
       "name": "direct-session-messaging-cross-audience-grant-reuse",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "svc-workflow" },
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read" },
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "svc-workflow"
+        },
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read"
+        },
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -443,7 +614,11 @@
       "name": "direct-session-messaging-extra-requested-scope-rejected",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "agent.session.read agent.session.send" }
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "agent.session.read agent.session.send"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -451,7 +626,11 @@
       "name": "direct-session-inspection-missing-grant-rejected",
       "base_fixture": "direct-agent-session-inspection",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/machine_access_grants/agent-session-messaging", "value": [] }
+        {
+          "op": "set",
+          "path": "/authorization_context/machine_access_grants/agent-session-messaging",
+          "value": []
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -459,8 +638,16 @@
       "name": "direct-session-send-only-grant-requesting-inspection-rejected",
       "base_fixture": "direct-agent-session-messaging",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.session.inspect_own_dispatch" },
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "agent.session.inspect_own_dispatch" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.session.inspect_own_dispatch"
+        },
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "agent.session.inspect_own_dispatch"
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -468,8 +655,16 @@
       "name": "direct-session-inspect-only-grant-requesting-send-rejected",
       "base_fixture": "direct-agent-session-inspection",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.session.send" },
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "agent.session.send" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.session.send"
+        },
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "agent.session.send"
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -477,7 +672,11 @@
       "name": "direct-session-inspection-unknown-scope-rejected",
       "base_fixture": "direct-agent-session-inspection",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.session.inspect" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.session.inspect"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -485,7 +684,11 @@
       "name": "direct-session-inspection-alias-scope-rejected",
       "base_fixture": "direct-agent-session-inspection",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.session.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.session.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -493,7 +696,11 @@
       "name": "direct-session-inspection-wildcard-scope-rejected",
       "base_fixture": "direct-agent-session-inspection",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -501,7 +708,11 @@
       "name": "direct-session-inspection-extra-scope-rejected",
       "base_fixture": "direct-agent-session-inspection",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "agent.session.inspect_own_dispatch agent.session.unknown" }
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "agent.session.inspect_own_dispatch agent.session.unknown"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -509,7 +720,11 @@
       "name": "direct-session-inspection-wrong-namespace-rejected",
       "base_fixture": "direct-agent-session-inspection",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -517,7 +732,11 @@
       "name": "direct-session-inspection-human-access-rejected",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-session-messaging" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-session-messaging"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -525,7 +744,11 @@
       "name": "direct-session-inspection-service-principal-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-session-messaging" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-session-messaging"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -533,7 +756,11 @@
       "name": "direct-session-inspection-obo-delegation-rejected",
       "base_fixture": "obo-adc-v2-to-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-session-messaging" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-session-messaging"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -541,7 +768,11 @@
       "name": "direct-scheduler-service-principal-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "scheduler" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "scheduler"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -549,7 +780,11 @@
       "name": "direct-scheduler-human-access-rejected",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "scheduler" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "scheduler"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -557,7 +792,11 @@
       "name": "direct-scheduler-obo-delegation-rejected",
       "base_fixture": "obo-adc-v2-to-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "scheduler" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "scheduler"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -565,7 +804,11 @@
       "name": "direct-scheduler-wrong-audience",
       "base_fixture": "direct-agent-scheduler-audit",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "cross-agent-scheduler" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "cross-agent-scheduler"
+        }
       ],
       "expected_error": "UNKNOWN_AUDIENCE"
     },
@@ -573,7 +816,11 @@
       "name": "direct-scheduler-foreign-namespace-scope-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -581,7 +828,11 @@
       "name": "direct-scheduler-manage-any-wire-scope-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.manage-any" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.manage-any"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -589,7 +840,11 @@
       "name": "direct-scheduler-manage-colon-wire-scope-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.manage:any" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.manage:any"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -597,7 +852,11 @@
       "name": "direct-scheduler-read-self-local-label-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.read:self" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.read:self"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -605,7 +864,11 @@
       "name": "direct-scheduler-manage-self-local-label-rejected",
       "base_fixture": "direct-agent-scheduler-audit",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.manage:self" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.manage:self"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -613,7 +876,11 @@
       "name": "direct-scheduler-global-read-scope-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -621,7 +888,11 @@
       "name": "direct-scheduler-alias-scope-rejected",
       "base_fixture": "direct-agent-scheduler-audit",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.audit.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.audit.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -629,7 +900,11 @@
       "name": "direct-scheduler-wildcard-scope-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -637,7 +912,11 @@
       "name": "direct-scheduler-namespace-wildcard-scope-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -645,7 +924,11 @@
       "name": "direct-scheduler-partial-grant-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/machine_access_grants/scheduler", "value": [] }
+        {
+          "op": "set",
+          "path": "/authorization_context/machine_access_grants/scheduler",
+          "value": []
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -653,8 +936,16 @@
       "name": "direct-scheduler-over-scope-grant-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.admin scheduler.audit" },
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "scheduler.admin scheduler.audit" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.admin scheduler.audit"
+        },
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "scheduler.admin scheduler.audit"
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -662,9 +953,21 @@
       "name": "direct-scheduler-cross-audience-grant-reuse",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "svc-workflow" },
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read" },
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "svc-workflow"
+        },
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read"
+        },
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -672,7 +975,11 @@
       "name": "direct-scheduler-extra-requested-scope-rejected",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "scheduler.admin scheduler.audit.read" }
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "scheduler.admin scheduler.audit.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -680,7 +987,11 @@
       "name": "direct-scheduler-noncanonical-double-space",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.admin  scheduler.audit" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.admin  scheduler.audit"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -688,7 +999,11 @@
       "name": "direct-scheduler-duplicate-scope",
       "base_fixture": "direct-agent-scheduler-admin",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "scheduler.admin scheduler.admin" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "scheduler.admin scheduler.admin"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -696,7 +1011,11 @@
       "name": "direct-apr-wrong-audience",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "cross-agent-principal-resolution" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "cross-agent-principal-resolution"
+        }
       ],
       "expected_error": "UNKNOWN_AUDIENCE"
     },
@@ -704,7 +1023,11 @@
       "name": "direct-apr-provisioning-scope-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "auth.identity.provision" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "auth.identity.provision"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -712,7 +1035,11 @@
       "name": "direct-apr-foreign-namespace-scope-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -720,7 +1047,11 @@
       "name": "direct-apr-cross-namespace-agent-scope-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "agent.session.send" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "agent.session.send"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -728,7 +1059,11 @@
       "name": "direct-apr-unregistered-auth-scope-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "auth.agent.read" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "auth.agent.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -736,7 +1071,11 @@
       "name": "direct-apr-wildcard-scope-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -744,7 +1083,11 @@
       "name": "direct-apr-namespace-wildcard-scope-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "auth.*" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "auth.*"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -752,7 +1095,11 @@
       "name": "direct-apr-emptied-grant-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/machine_access_grants/agent-principal-resolution", "value": [] }
+        {
+          "op": "set",
+          "path": "/authorization_context/machine_access_grants/agent-principal-resolution",
+          "value": []
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -760,7 +1107,11 @@
       "name": "direct-apr-extra-requested-scope-rejected",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "auth.agent.resolve auth.identity.provision" }
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "auth.agent.resolve auth.identity.provision"
+        }
       ],
       "expected_error": "INVALID_SCOPE_NAMESPACE"
     },
@@ -768,9 +1119,21 @@
       "name": "direct-apr-cross-audience-grant-reuse",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "svc-workflow" },
-        { "op": "set", "path": "/claims/scope", "value": "workflow.read" },
-        { "op": "set", "path": "/authorization_context/requested_scope", "value": "workflow.read" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "svc-workflow"
+        },
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "workflow.read"
+        },
+        {
+          "op": "set",
+          "path": "/authorization_context/requested_scope",
+          "value": "workflow.read"
+        }
       ],
       "expected_error": "INVALID_SCOPE_GRANT"
     },
@@ -778,7 +1141,11 @@
       "name": "direct-apr-noncanonical-trailing-space",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "auth.agent.resolve " }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "auth.agent.resolve "
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -786,7 +1153,11 @@
       "name": "direct-apr-duplicate-scope",
       "base_fixture": "direct-agent-agent-principal-resolution",
       "mutations": [
-        { "op": "set", "path": "/claims/scope", "value": "auth.agent.resolve auth.agent.resolve" }
+        {
+          "op": "set",
+          "path": "/claims/scope",
+          "value": "auth.agent.resolve auth.agent.resolve"
+        }
       ],
       "expected_error": "INVALID_SCOPE_WIRE"
     },
@@ -794,7 +1165,11 @@
       "name": "direct-apr-service-principal-rejected",
       "base_fixture": "direct-service-notification-ingress",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-principal-resolution" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-principal-resolution"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -802,7 +1177,11 @@
       "name": "direct-apr-human-access-rejected",
       "base_fixture": "human-svc-okr",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-principal-resolution" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-principal-resolution"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -810,7 +1189,11 @@
       "name": "direct-apr-obo-delegation-rejected",
       "base_fixture": "obo-adc-v2-to-svc-workflow",
       "mutations": [
-        { "op": "set", "path": "/claims/aud", "value": "agent-principal-resolution" }
+        {
+          "op": "set",
+          "path": "/claims/aud",
+          "value": "agent-principal-resolution"
+        }
       ],
       "expected_error": "AUDIENCE_PROFILE_NOT_ACCEPTED"
     },
@@ -1478,6 +1861,30 @@
         }
       ],
       "expected_error": "SCOPE_OUTPUT_MISMATCH"
+    },
+    {
+      "name": "svc-workflow-service-agent-id-forbidden",
+      "base_fixture": "direct-service-svc-workflow",
+      "mutations": [
+        {
+          "op": "set",
+          "path": "/claims/agent_id",
+          "value": "unexpected-agent-id"
+        }
+      ],
+      "expected_error": "PROFILE_FORBIDDEN_CLAIM"
+    },
+    {
+      "name": "svc-workflow-service-missing-grant",
+      "base_fixture": "direct-service-svc-workflow",
+      "mutations": [
+        {
+          "op": "set",
+          "path": "/authorization_context/machine_access_grants/svc-workflow",
+          "value": []
+        }
+      ],
+      "expected_error": "INVALID_SCOPE_GRANT"
     }
   ],
   "signature_cases": [
