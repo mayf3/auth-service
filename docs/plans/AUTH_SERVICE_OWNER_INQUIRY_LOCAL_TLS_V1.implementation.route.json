@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "task_id": "AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1_IMPLEMENTATION",
+  "target_repository": "mayf3/auth-service",
+  "goal": "Implement CTR-ILT-001 through 004 on Auth with synthetic fixtures only.",
+  "current_gap": "The accepted local channel is absent from the existing Express entrypoint.",
+  "done_when": "Local source, disposable evidence and exact commits handed off for independent review.",
+  "route_stage": "IMPLEMENTATION",
+  "authority_accepted_in_base": "YES",
+  "owner_decision_required": false,
+  "authority": {
+    "declared_action": "REUSE",
+    "ownership_known": true,
+    "accepted_owner_exists": true,
+    "accepted_meaning_changed": false,
+    "accepted_strict_addition": false,
+    "proposed_target_named": false,
+    "proposal_scope_changed": false,
+    "proposal_ownership_changed": false,
+    "proposal_decision_identity_changed": false,
+    "implementation_authority": "contracts",
+    "atomic_spec_implementation_permitted": false,
+    "parent": "AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1",
+    "retained": "AUTH_SERVICE_OWNER_INQUIRY_V1. Reuse the same issuer, audience, grant, existing OAuth and JWKS handlers, middleware and limiter state."
+  },
+  "plan": {
+    "complexity": "BOUNDED",
+    "level": "BRIEF"
+  },
+  "assurance": {
+    "failure_consequence": "HIGH_RISK",
+    "level": "CONTROLLED",
+    "controlled_runbook_present": true
+  },
+  "execution_mandate": {
+    "status": "VALID",
+    "attributable": true,
+    "target_bound": true,
+    "actor_bound": true,
+    "environment_bound": true,
+    "scope_bound": true,
+    "allowed_effects_bound": true,
+    "forbidden_effects_bound": true,
+    "exact_operation_bound": true,
+    "done_when_bound": true,
+    "abort_conditions_bound": true,
+    "secret_handling_bound": true,
+    "receipt_bound": true,
+    "attempt_bounds_bound": true,
+    "self_issued": false,
+    "reference": "Coordinator assignment 2026-12-19, isolated Auth implementation only. See AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1.implementation.md for exact limits, schedule, runbook and handoff."
+  },
+  "write_surface": {
+    "mutation_planned": true,
+    "isolated": true
+  },
+  "spec_gap_dependency": "NONE",
+  "evidence": {
+    "load_bearing_required": true,
+    "reviewability": "PASS",
+    "fabrication_observed": false,
+    "failure_class": "NONE",
+    "scope": "Accepted local transport, original paired contracts, disposable tests and independent review."
+  },
+  "live_authority_gap": {
+    "state": "NONE",
+    "expansion_frozen": false,
+    "auto_delete": false,
+    "permanent_grandfather": false,
+    "owner_disposition_present": false,
+    "scope": "No live inspection performed."
+  },
+  "emergency": {
+    "state": "NONE",
+    "action_kind": "NONE",
+    "owner_authorized": false,
+    "incident_reference_present": false,
+    "durable_new_behavior": false,
+    "normal_authority_reconciliation_required": false
+  },
+  "review": {
+    "review_target_head": "6645ecaefb060e6a5ec8bcbc1a59e774012eff68",
+    "base_head": "6645ecaefb060e6a5ec8bcbc1a59e774012eff68",
+    "current_base_head": "6645ecaefb060e6a5ec8bcbc1a59e774012eff68",
+    "base_evidence": "Coordinator confirmed Auth #111 and Core #739 on main. Reviewed TLS Spec and local merged tree matched.",
+    "target_head_changed": false,
+    "relevant_base_impact": false,
+    "full_rereview_required": false
+  },
+  "readiness": {
+    "implementation_allowed": "YES",
+    "merge_ready": "NO",
+    "operation_allowed": "NO"
+  },
+  "stop": {
+    "done_when_met": false,
+    "expansion_triggered": false,
+    "next_action": "CONTINUE",
+    "boundary": "Local implementation only. Stop on authority or scope drift, before publication or any live operation."
+  },
+  "findings": []
+}

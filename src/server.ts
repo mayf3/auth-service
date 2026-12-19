@@ -3,6 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import { ownerInquiryChannel } from './config/owner-inquiry-local-tls.js';
 import { env } from './config/env.js';
 import { installDegradedIdentityAlarm } from './config/trust-proxy-hops.js';
 import { authRouter } from './routes/auth.js';
@@ -25,6 +26,7 @@ import { initializeAuthContract } from './lib/oauth/v1/contract.js';
 import { initializeV1TokenIssuer } from './lib/oauth/v1/signer.js';
 
 const app = express();
+const inquiry = ownerInquiryChannel(process.argv.slice(2), env.AUTH_CONTRACT_MODE);
 
 // CTR-AH-EDGE-002 (AUTH_SERVICE_MOBILE_PUBLIC_HOSTING_V1): trust EXACTLY one
 // loopback reverse-proxy hop when running behind the public hosting edge
@@ -74,7 +76,9 @@ app.use(cors({
 }));
 
 app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+app.use(inquiry
+  ? express.urlencoded({ extended: false, verify: inquiry.verify })
+  : express.urlencoded({ extended: false }));
 
 // OAuth success, error and rate-limit responses must never be cached. This is
 // intentionally before the global limiter so its 429 response has the same rule.
@@ -139,6 +143,7 @@ app.use('/api/auth', authRouter);
 
 // ─── OAuth 2.0 Token Endpoint ──────────────────────────────────────────────
 
+if (inquiry) app.use('/oauth', inquiry.fence);
 app.use('/oauth', oauthHumanRouter);
 app.use('/oauth', decisionConfirmationRouter);
 app.use('/oauth', oauthBrowserRouter);
@@ -182,6 +187,13 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
     return;
   }
 
+  if (inquiry?.isLocal(_req)) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    res.status(500).json({ error: 'server_error' });
+    return;
+  }
+
   console.error(`[ERROR] ${err.message}`, err.stack);
   const status = err instanceof HttpError ? err.status : 500;
   const message = err instanceof HttpError ? err.message : '服务器内部错误';
@@ -203,6 +215,7 @@ const onHttpListening = () => {
 
   // Start token rotation cleanup
   startCleanup();
+  inquiry?.start(app);
 };
 
 if (env.AUTH_HTTP_BIND_HOST !== undefined) {

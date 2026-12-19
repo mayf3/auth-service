@@ -13,6 +13,7 @@ import { getV1AudienceDefinitions, verifyRuntimeSnapshot } from '../../src/lib/o
 import { planV1GrantMigration } from '../../src/lib/oauth/v1/grant-migration.js';
 import { resource, scope, type Mandate, type Phase } from '../../src/lib/oauth/v1/owner-inquiry.js';
 import { pathToFileURL } from 'node:url';
+import { startPair } from './owner-inquiry-local-fixture.js';
 
 test('mixed source/runtime and a generic backfill cannot enroll this audience', () => {
   const snapshot = JSON.parse(fs.readFileSync('generated/minimal-auth-v1/runtime-contract.json', 'utf8'));
@@ -189,6 +190,7 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
 
     const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     Object.assign(process.env, { DATABASE_URL: url, JWT_ISSUER: 'auth-service', AUTH_CONTRACT_MODE: 'v1',
+      PORT: '0', AUTH_HTTP_BIND_HOST: '127.0.0.1', RATE_LIMIT_MAX_REQUESTS: '20',
       JWT_SECRET: generateClientSecret(), JWT_KID: 'owner-inquiry-test', RATE_LIMIT_LOGIN_MAX_FAILS: '200',
       JWT_PRIVATE_KEY: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
       JWT_PRIVATE_KEY_FILE: '', JWT_PREVIOUS_PUBLIC_KEYS: '' });
@@ -245,11 +247,12 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
     let paired: (() => Promise<number>) | undefined;
     const core = process.env.TEST_OWNER_INQUIRY_CORE_ROOT;
     const sha = process.env.TEST_OWNER_INQUIRY_CORE_SHA;
-    if (core || sha) {
+    if (core || sha || process.env.TEST_OWNER_INQUIRY_CORE_TLS === '1') {
       assert.ok(core && sha && /^[0-9a-f]{40}$/.test(sha));
       const paths = ['packages/product-api/src/owner-inquiry/auth.js',
         'packages/product-api/src/owner-inquiry/protocol.js', 'packages/product-api/src/scheduler-auth.js',
-        'packages/notification-ingress/src/auth.js'];
+        'packages/notification-ingress/src/auth.js', 'packages/product-api/src/owner-inquiry/config.js',
+        'packages/product-api/src/owner-inquiry/issuer-tls.js', 'packages/agent-provisioning/src/trusted-native-tool-policy.js'];
       const git = (...args: string[]) => run('/usr/bin/git', ['-C', core, ...args]).toString().trim();
       assert.equal(git('rev-parse', 'HEAD'), sha);
       assert.equal(git('diff', '--name-only', sha, '--', ...paths), '');
@@ -311,12 +314,77 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
       await denied();
       await db.machineAccessGrant.create({ data: { ...grant, scopes: [scope] } });
     });
+    const local = await startPair(t, dir);
+    const basic = 'Basic ' + Buffer.from(target.client_id + ':' + secret).toString('base64');
+    const headers = { Authorization: basic, 'Content-Type': 'application/x-www-form-urlencoded' };
+    const wire = { method: 'POST', path: local.token, headers };
+    const jwks = { method: 'GET', path: local.keys };
+    await t.test('private channel shares the application, issuer and limiter with the fenced business listener', async () => {
+      assert.equal((await local.ordinary('/api/health')).status, 200);
+      const oldInquiry = await local.ordinary(local.token, { method: 'POST', headers: {
+        ...headers, 'X-Owner-Inquiry-TLS': '1',
+      }, body: form });
+      assert.equal(oldInquiry.status, 400);
+      assert.equal(oldInquiry.headers.get('cache-control'), 'no-store');
+      const legacy = await local.ordinary(local.token, { method: 'POST', headers: {
+        ...headers, Authorization: 'Basic ' + Buffer.from(old.clientId + ':' + mcpSecret).toString('base64'),
+      }, body: new URLSearchParams({ grant_type: 'client_credentials', resource: mcp, scope: 'conversation.access' }).toString() });
+      assert.equal(legacy.status, 200);
+      const first = await local.ordinary(local.keys);
+      const second = await local.direct(jwks);
+      assert.equal(second.status, 200);
+      assert.deepEqual(second.json, await first.json());
+      assert.equal(Number(second.headers['ratelimit-remaining']), Number(first.headers.get('ratelimit-remaining')) - 1);
+      const response = await local.direct(wire, form);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers['cache-control'], 'no-store');
+      const claims = signer.verifyV1DirectMachineToken(response.json.access_token, resource);
+      assert.equal(claims.sub, target.principal_id);
+      assert.equal(claims.iss, 'auth-service');
+      assert.equal(claims.scope, scope);
+      assert.notEqual(claims.jti, signer.verifyV1DirectMachineToken(result.body.access_token, resource).jti);
+      assert.ok(!logs.join(' ').includes(response.json.access_token));
+    });
+    await t.test('private channel refuses other endpoints, bodies, proxy metadata and weaker TLS', async () => {
+      await assert.rejects(local.direct({ ...jwks, maxVersion: 'TLSv1.2' }));
+      for (const options of [{ path: '/api/health' }, { ...jwks, method: 'HEAD' }, { ...jwks, headers: { Authorization: basic } },
+        { ...jwks, headers: { Host: '127.0.0.1:14432' } }, { ...jwks, headers: { Forwarded: 'for=fixture' } }]) {
+        assert.equal((await local.direct(options)).status, 400);
+      }
+      for (const extra of [{ 'X-Forwarded-For': '127.0.0.1' }, { 'Proxy-Authorization': basic },
+        { Cookie: 'synthetic' }, { 'Content-Type': 'application/json' }]) {
+        assert.equal((await local.direct({ ...wire, headers: { ...headers, ...extra } }, form)).status, 400);
+      }
+      for (const path of ['/oauth/token?', '/oauth/TOKEN', '/oauth/token/', '/oauth/authorize']) {
+        assert.equal((await local.direct({ ...wire, path }, form)).status, 400);
+      }
+      for (const data of [form.replace('client_credentials', 'refresh_token'), form + '&scope=' + scope,
+        form + '&extra=fixture', form.replace(scope, 'wrong.scope!'), form.replace(resource, mcp), form + '\n',
+        form.replace('client_credentials', 'authorization_code'), form.replace('inquiry.read', 'inquiry.fail')]) {
+        const denied = await local.direct(wire, data);
+        assert.equal(denied.status, 400);
+        assert.ok(!denied.json.access_token);
+      }
+    });
+    let verifyRevoke: (() => Promise<void>) | undefined;
+    if (core && process.env.TEST_OWNER_INQUIRY_CORE_TLS === '1') {
+      await t.test('reviewed Core authenticates over direct HTTPS with ephemeral PKI', async () => {
+        verifyRevoke = await local.pairCore(core, target.principal_id, target.client_id, basic);
+      });
+    }
     // A missing delivery location must never prevent forward revocation.
     fs.renameSync(recipient, recipient + '-unavailable');
     await approve(mandate('revoke'));
     await cli('apply');
     await readback();
     await denied();
+    if (verifyRevoke) await verifyRevoke();
+    assert.equal((await local.direct(wire, form)).status, 401);
+    for (let i = 0; i < 20; i++) {
+      if ((await local.direct(jwks)).status === 429) break;
+    }
+    assert.equal((await local.ordinary(local.keys)).status, 429);
+    assert.equal((await local.ordinary('/api/health')).status, 200);
     if (paired) await assert.rejects(paired(), (error: any) => error.status === 401);
     assert.equal(signer.verifyV1DirectMachineToken(result.body.access_token, resource).sub, target.principal_id);
     write('mandate', supply);
