@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "task_id": "AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1",
+  "target_repository": "mayf3/auth-service",
+  "goal": "Propose isolated optional Auth TLS on IPv4 loopback for the approved owner inquiry only.",
+  "current_gap": "The trusted HTTPS origin is required. Configuration of a dedicated private TLS listener, its trust material and exclusion of other channels are unowned.",
+  "done_when": "The proposed Spec, index entry and this preflight are checked and committed locally for independent review. No activation.",
+  "route_stage": "AUTHORITY_AUTHORING",
+  "authority_accepted_in_base": "NO",
+  "owner_decision_required": true,
+  "authority": {
+    "declared_action": "NEW", "ownership_known": true, "accepted_owner_exists": false,
+    "accepted_meaning_changed": false, "accepted_strict_addition": false, "proposed_target_named": false,
+    "proposal_scope_changed": false, "proposal_ownership_changed": false, "proposal_decision_identity_changed": false,
+    "implementation_authority": "none", "atomic_spec_implementation_permitted": false,
+    "parent": "AUTH_SERVICE_OWNER_INQUIRY_V1",
+    "retained": "The accepted parent owns identity, grant, JWT, supply and revocation. No change to any public listener contract or unrelated caller."
+  },
+  "plan": {"complexity": "BOUNDED", "level": "BRIEF"},
+  "assurance": {"failure_consequence": "HIGH_RISK", "level": "CONTROLLED", "controlled_runbook_present": false},
+  "execution_mandate": {
+    "status": "VALID", "attributable": true, "target_bound": true, "actor_bound": true,
+    "environment_bound": true, "scope_bound": true, "allowed_effects_bound": true,
+    "forbidden_effects_bound": true, "exact_operation_bound": true, "done_when_bound": true,
+    "abort_conditions_bound": true, "secret_handling_bound": true, "receipt_bound": true,
+    "attempt_bounds_bound": true, "self_issued": false,
+    "reference": "2026-12-19 coordinator assignment to the Auth author on codex/owner-inquiry-local-tls. Prepare one local docs-only proposal and commit receipt for independent review. Stop on drift. No code, secrets, real targets, operation, approval or publication."
+  },
+  "write_surface": {"mutation_planned": true, "isolated": true},
+  "spec_gap_dependency": "LOAD_BEARING",
+  "evidence": {
+    "load_bearing_required": true, "reviewability": "PASS", "fabrication_observed": false, "failure_class": "NONE",
+    "scope": "Read EVD-ILT-001 at the two pinned main snapshots. No runtime claim."
+  },
+  "live_authority_gap": {
+    "state": "NONE", "expansion_frozen": false, "auto_delete": false, "permanent_grandfather": false,
+    "owner_disposition_present": false, "scope": "No live inspection performed."
+  },
+  "emergency": {
+    "state": "NONE", "action_kind": "NONE", "owner_authorized": false,
+    "incident_reference_present": false, "durable_new_behavior": false, "normal_authority_reconciliation_required": false
+  },
+  "review": {
+    "review_target_head": "PENDING_LOCAL_CANDIDATE",
+    "base_head": "842c1c53538463fe799a0287bed603f4115e4792",
+    "current_base_head": "842c1c53538463fe799a0287bed603f4115e4792",
+    "base_evidence": "Coordinator confirmation of GitHub main after #110. Local tree ca22d0acb2cb593281ec4bbc0d0330149f7fb694 equals the reviewed implementation tree.",
+    "target_head_changed": false, "relevant_base_impact": false, "full_rereview_required": false
+  },
+  "readiness": {"implementation_allowed": "NO", "merge_ready": "NO", "operation_allowed": "NO"},
+  "stop": {
+    "done_when_met": false, "expansion_triggered": false, "next_action": "RE_PREFLIGHT",
+    "boundary": "This is the pre-authoring snapshot. Review the exact local candidate independently. Recheck both authorities and base impact before any subsequent phase."
+  },
+  "findings": []
+}
