@@ -103,7 +103,7 @@ test('V1 Direct returns the same external error for missing Client and bad secre
   }
 });
 
-test('V1 Direct rejects Service profile on the first-wave Agent-only audience', async () => {
+test('V1 Direct authorizes Service profile on svc-workflow and rejects it on Agent-only adc-v2', async () => {
   const base = database();
   const client = await base.machineClient.findUnique({});
   client!.principal = {
@@ -112,8 +112,40 @@ test('V1 Direct rejects Service profile on the first-wave Agent-only audience', 
     agentId: null,
     ownerUserId: null,
   };
+  const serviceResult = await authorizeV1DirectToken(request, { machineClient: { findUnique: async () => client } });
+  assert.deepEqual(serviceResult, {
+    principalId: '20000000-0000-4000-8000-000000000001',
+    principalType: 'service',
+    agentId: null,
+    clientId: 'v1-direct-test-client',
+    audience: 'svc-workflow',
+    scope: 'workflow.execute workflow.read',
+  });
+
+  const adcAudience = getV1AudienceDefinitions().find((item) => item.audienceId === 'adc-v2')!;
+  client!.accessGrants = [{
+    audienceId: adcAudience.audienceId,
+    scopes: ['adc.read'],
+    version: 1,
+    audience: {
+      audienceId: adcAudience.audienceId,
+      resourceService: adcAudience.resourceService,
+      scopeNamespace: adcAudience.scopeNamespace,
+      acceptedPrincipalTypes: [...adcAudience.acceptedPrincipalTypes],
+      registeredScopes: [...adcAudience.registeredScopes],
+      humanAccessEnabled: adcAudience.humanAccessEnabled,
+      machineAccessEnabled: adcAudience.machineAccessEnabled,
+      delegatedAccessEnabled: adcAudience.delegatedAccessEnabled,
+      status: adcAudience.status,
+      freezeReady: adcAudience.freezeReady,
+      version: 1,
+    },
+  }];
   await assert.rejects(
-    authorizeV1DirectToken(request, { machineClient: { findUnique: async () => client } }),
+    authorizeV1DirectToken(
+      { ...request, resource: 'adc-v2', scope: 'adc.read' },
+      { machineClient: { findUnique: async () => client } },
+    ),
     (error: any) => error.message === 'invalid_target'
       && error.category === 'audience_profile_not_accepted',
   );

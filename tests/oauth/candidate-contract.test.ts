@@ -77,8 +77,8 @@ test('svc-workflow machine_access_enabled remains true', () => {
   assert.equal(workflowAudience!.machineAccessEnabled, true);
 });
 
-test('svc-workflow accepted_principal_types remains agent-only', () => {
-  assert.deepEqual([...workflowAudience!.acceptedPrincipalTypes], ['agent']);
+test('svc-workflow accepted_principal_types includes agent and service', () => {
+  assert.deepEqual([...workflowAudience!.acceptedPrincipalTypes], ['agent', 'service']);
 });
 
 // ── adc-v2 unchanged ──

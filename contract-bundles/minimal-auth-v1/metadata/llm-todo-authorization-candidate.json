@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.15.0",
+  "contract_version": "1.16.0",
   "artifact_class": "legacy_consumer_migration_candidate",
   "blocks_contract_bundle_freeze": false,
   "consumer_id": "llm-todo",
@@ -7,14 +7,27 @@
   "consumer_git_tree": "b45dc35aa7b3148a314c9d856efdb17b94387650",
   "decision_status": "owner_review_required",
   "audience": "llm-todo",
-  "candidate_principal_types": ["user", "agent", "service"],
-  "candidate_scopes": ["todo.admin", "todo.invoke", "todo.read", "todo.write"],
+  "candidate_principal_types": [
+    "user",
+    "agent",
+    "service"
+  ],
+  "candidate_scopes": [
+    "todo.admin",
+    "todo.invoke",
+    "todo.read",
+    "todo.write"
+  ],
   "matching_rule": "most_specific_path_pattern_wins_and_any_tie_denies",
   "route_groups": [
     {
       "id": "public-operational",
-      "methods": ["GET"],
-      "path_patterns": ["/api/health"],
+      "methods": [
+        "GET"
+      ],
+      "path_patterns": [
+        "/api/health"
+      ],
       "authentication": "public",
       "machine_scope": null,
       "domain_authorization": "none",
@@ -22,7 +35,9 @@
     },
     {
       "id": "public-discovery-candidate",
-      "methods": ["GET"],
+      "methods": [
+        "GET"
+      ],
       "path_patterns": [
         "/api/chat/providers",
         "/api/capabilities",
@@ -37,7 +52,9 @@
     },
     {
       "id": "todo-read",
-      "methods": ["GET"],
+      "methods": [
+        "GET"
+      ],
       "path_patterns": [
         "/api/todos/**",
         "/api/agent/auth",
@@ -54,7 +71,12 @@
     },
     {
       "id": "todo-write",
-      "methods": ["POST", "PUT", "PATCH", "DELETE"],
+      "methods": [
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
       "path_patterns": [
         "/api/todos/**",
         "/api/agent/tasks",
@@ -73,7 +95,9 @@
     },
     {
       "id": "metered-invoke",
-      "methods": ["POST"],
+      "methods": [
+        "POST"
+      ],
       "path_patterns": [
         "/api/chat",
         "/api/todos/analyze",
@@ -86,7 +110,9 @@
     },
     {
       "id": "invoke-history",
-      "methods": ["GET"],
+      "methods": [
+        "GET"
+      ],
       "path_patterns": [
         "/api/compile/history",
         "/api/compile/:id",
@@ -99,7 +125,13 @@
     },
     {
       "id": "administration",
-      "methods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
       "path_patterns": [
         "/api/webhook/**",
         "/api/trace/**",

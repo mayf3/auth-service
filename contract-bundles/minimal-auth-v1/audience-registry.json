@@ -1,30 +1,43 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "registry_version": "1.15.0",
+  "registry_version": "1.16.0",
   "status": "frozen",
   "audiences": [
     {
       "audience_id": "svc-workflow",
       "resource_service": "svc-workflow",
       "scope_namespace": "workflow",
-      "accepted_principal_types": ["agent"],
+      "accepted_principal_types": [
+        "agent",
+        "service"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": true,
-      "registered_scopes": ["workflow.admin", "workflow.execute", "workflow.read"],
+      "registered_scopes": [
+        "workflow.admin",
+        "workflow.execute",
+        "workflow.read"
+      ],
       "status": "active",
       "freeze_ready": true,
-      "notes": "Preserves the V0 wire audience; resource remains agent-only."
+      "notes": "Preserves the V0 wire audience and extends direct machine access to SERVICE principals (alongside agent) for unified svc-workflow -> agent-core system notifications including OWNER_FOLLOWUP."
     },
     {
       "audience_id": "svc-okr",
       "resource_service": "svc-okr",
       "scope_namespace": "okr",
-      "accepted_principal_types": ["user", "agent"],
+      "accepted_principal_types": [
+        "user",
+        "agent"
+      ],
       "human_access_enabled": true,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["okr.read", "okr.write"],
+      "registered_scopes": [
+        "okr.read",
+        "okr.write"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Human-first V1 audience with machine scopes okr.read and okr.write for Agent read/write access."
@@ -33,11 +46,16 @@
       "audience_id": "adc-v2",
       "resource_service": "adc-v2",
       "scope_namespace": "adc",
-      "accepted_principal_types": ["agent"],
+      "accepted_principal_types": [
+        "agent"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["adc.execute", "adc.read"],
+      "registered_scopes": [
+        "adc.execute",
+        "adc.read"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Source audience for the trusted proxy; read/execute map to the fixed ADC V2 route categories."
@@ -46,11 +64,15 @@
       "audience_id": "svc-auth",
       "resource_service": "svc-auth",
       "scope_namespace": "auth",
-      "accepted_principal_types": ["service"],
+      "accepted_principal_types": [
+        "service"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["auth.identity.provision"],
+      "registered_scopes": [
+        "auth.identity.provision"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Auth management audience for AUTH_V1_GENERIC_IDEMPOTENT_CREATION idempotent provisioning API."
@@ -59,11 +81,17 @@
       "audience_id": "svc-forum",
       "resource_service": "svc-forum",
       "scope_namespace": "forum",
-      "accepted_principal_types": ["agent"],
+      "accepted_principal_types": [
+        "agent"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["forum.moderate", "forum.read", "forum.write"],
+      "registered_scopes": [
+        "forum.moderate",
+        "forum.read",
+        "forum.write"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Registered by AUTH_SERVICE_SVC_FORUM_AUDIENCE_CCR_V1; machine-only agent access via standard OAuth2 client_credentials."
@@ -72,11 +100,15 @@
       "audience_id": "agent-core-notification-ingress-v1",
       "resource_service": "agent-core-notification-ingress-v1",
       "scope_namespace": "notification",
-      "accepted_principal_types": ["service"],
+      "accepted_principal_types": [
+        "service"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["notification.deliver"],
+      "registered_scopes": [
+        "notification.deliver"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Registered by AUTH_SERVICE_AGENT_CORE_NOTIFICATION_INGRESS_AUDIENCE_CCR_V1 via AUTH_SERVICE_AGENT_CORE_NOTIFICATION_INGRESS_IMPLEMENTATION_CLOSURE_V1; machine-only service access for Agent Core Notification Ingress POST /v1/deliver."
@@ -85,11 +117,16 @@
       "audience_id": "agent-session-messaging",
       "resource_service": "agent-session-messaging",
       "scope_namespace": "agent",
-      "accepted_principal_types": ["agent"],
+      "accepted_principal_types": [
+        "agent"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["agent.session.inspect_own_dispatch", "agent.session.send"],
+      "registered_scopes": [
+        "agent.session.inspect_own_dispatch",
+        "agent.session.send"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Registered by AUTH_SERVICE_AGENT_SESSION_MESSAGING_AUDIENCE_CCR_V2 for canonical send and independently granted caller-owned exact-turn inspection consumed by dsh-agent-core AGENT_CORE_AGENT_SESSION_MESSAGING_V2."
@@ -98,11 +135,16 @@
       "audience_id": "scheduler",
       "resource_service": "scheduler",
       "scope_namespace": "scheduler",
-      "accepted_principal_types": ["agent"],
+      "accepted_principal_types": [
+        "agent"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["scheduler.admin", "scheduler.audit"],
+      "registered_scopes": [
+        "scheduler.admin",
+        "scheduler.audit"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Registered by AUTH_SERVICE_SCHEDULER_AUDIENCE_CCR_V1; machine-only agent access for cross-agent scheduler job mutation/control (scheduler.admin) and global/foreign execution history read (scheduler.audit), semantics frozen by accepted AGENT_CORE_SCHEDULER_RUN_HISTORY_V1 R8."
@@ -111,11 +153,15 @@
       "audience_id": "agent-principal-resolution",
       "resource_service": "svc-auth",
       "scope_namespace": "auth",
-      "accepted_principal_types": ["agent"],
+      "accepted_principal_types": [
+        "agent"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["auth.agent.resolve"],
+      "registered_scopes": [
+        "auth.agent.resolve"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Exact active Agent Principal relation read under AUTH_SERVICE_EXACT_AGENT_PRINCIPAL_RESOLUTION_V1."
@@ -124,11 +170,16 @@
       "audience_id": "identity-directory",
       "resource_service": "svc-auth",
       "scope_namespace": "auth",
-      "accepted_principal_types": ["agent", "service"],
+      "accepted_principal_types": [
+        "agent",
+        "service"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["auth.directory.read"],
+      "registered_scopes": [
+        "auth.directory.read"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Registered by AUTH_SERVICE_INTERNAL_IDENTITY_DIRECTORY_V1; generic machine-only agent/service access for the minimal internal canonical identity directory read GET /api/v1/directory/principals/:principal_id/agent, replacing the retired workflow-admission pair."
@@ -137,11 +188,16 @@
       "audience_id": "agent-directory",
       "resource_service": "agent-core",
       "scope_namespace": "agent",
-      "accepted_principal_types": ["agent", "service"],
+      "accepted_principal_types": [
+        "agent",
+        "service"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["agent.directory.read"],
+      "registered_scopes": [
+        "agent.directory.read"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Registered by AUTH_SERVICE_INTERNAL_IDENTITY_DIRECTORY_V1; generic machine-only agent/service access for tokens consumed by the agent-core successor Spec (registration only; Auth does not implement that endpoint)."
@@ -150,11 +206,16 @@
       "audience_id": "life-workbench",
       "resource_service": "life-workbench",
       "scope_namespace": "workbench",
-      "accepted_principal_types": ["agent"],
+      "accepted_principal_types": [
+        "agent"
+      ],
       "human_access_enabled": false,
       "machine_access_enabled": true,
       "delegated_access_enabled": false,
-      "registered_scopes": ["workbench.propose", "workbench.read"],
+      "registered_scopes": [
+        "workbench.propose",
+        "workbench.read"
+      ],
       "status": "active",
       "freeze_ready": true,
       "notes": "Registered by LIFE_WORKBENCH_AUDIENCE_CCR_V1 (accepted); machine-only agent access for the local Life Workbench pilot (read/propose); owner review capabilities stay in the UI and are never agent-granted."

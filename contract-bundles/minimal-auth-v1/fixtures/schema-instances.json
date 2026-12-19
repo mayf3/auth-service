@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.15.0",
+  "contract_version": "1.16.0",
   "instances": [
     {
       "id": "oauth-client-credentials-request",
@@ -57,7 +57,9 @@
     {
       "id": "oauth-error",
       "schema_file": "oauth.schema.json",
-      "value": { "error": "invalid_scope" }
+      "value": {
+        "error": "invalid_scope"
+      }
     },
     {
       "id": "human-client-grants",
@@ -67,7 +69,9 @@
         "client_kind": "human",
         "principal_id": null,
         "principal_type": null,
-        "human_audience_grants": ["svc-okr"],
+        "human_audience_grants": [
+          "svc-okr"
+        ],
         "machine_access_grants": {},
         "delegation_grants": {},
         "status": "active",
@@ -84,7 +88,10 @@
         "principal_type": "agent",
         "human_audience_grants": [],
         "machine_access_grants": {
-          "svc-workflow": ["workflow.execute", "workflow.read"]
+          "svc-workflow": [
+            "workflow.execute",
+            "workflow.read"
+          ]
         },
         "delegation_grants": {},
         "status": "active",
@@ -101,7 +108,9 @@
         "principal_type": "agent",
         "human_audience_grants": [],
         "machine_access_grants": {
-          "svc-okr": ["okr.read"]
+          "svc-okr": [
+            "okr.read"
+          ]
         },
         "delegation_grants": {},
         "status": "active",
@@ -116,8 +125,14 @@
         "proxy_principal_id": "40000000-0000-4000-8000-000000000001",
         "proxy_principal_type": "service",
         "proxy_client_id": "adc-v2-proxy-client",
-        "accepted_subject_audiences": ["adc-v2"],
-        "delegation_grants": { "svc-workflow": ["workflow.read"] },
+        "accepted_subject_audiences": [
+          "adc-v2"
+        ],
+        "delegation_grants": {
+          "svc-workflow": [
+            "workflow.read"
+          ]
+        },
         "status": "active",
         "version": 1,
         "created_at": "2026-07-18T00:00:00Z",
@@ -138,8 +153,12 @@
         "delegated_token_jti": "delegated-jti-00001",
         "source_audience": "adc-v2",
         "target_audience": "svc-workflow",
-        "requested_scopes": ["workflow.read"],
-        "granted_scopes": ["workflow.read"],
+        "requested_scopes": [
+          "workflow.read"
+        ],
+        "granted_scopes": [
+          "workflow.read"
+        ],
         "timestamp": "2026-07-18T00:00:00Z",
         "request_correlation_id": "request-00000001"
       }
@@ -155,7 +174,9 @@
         "source_token_jti": null,
         "source_audience": null,
         "target_audience": "svc-workflow",
-        "requested_scopes": ["workflow.read"],
+        "requested_scopes": [
+          "workflow.read"
+        ],
         "rejection_category": "invalid_client",
         "timestamp": "2026-07-18T00:00:01Z",
         "request_correlation_id": "request-00000002"
@@ -169,8 +190,12 @@
         "client_type": "confidential_web",
         "client_authentication_method": "client_secret_basic",
         "credential_verifier": "0123456789abcdef0123456789abcdef",
-        "redirect_uris": ["https://client.invalid/callback"],
-        "human_audience_grants": ["svc-okr"],
+        "redirect_uris": [
+          "https://client.invalid/callback"
+        ],
+        "human_audience_grants": [
+          "svc-okr"
+        ],
         "status": "active",
         "version": 1
       }

@@ -1,7 +1,13 @@
 {
-  "contract_version": "1.15.0",
+  "contract_version": "1.16.0",
   "inventory_date": "2026-07-18",
-  "contract_bundle_scope": ["auth-service", "svc-workflow", "svc-okr", "adc-v2", "svc-forum"],
+  "contract_bundle_scope": [
+    "auth-service",
+    "svc-workflow",
+    "svc-okr",
+    "adc-v2",
+    "svc-forum"
+  ],
   "all_contract_bundle_scope_fixed_remote_sha": true,
   "all_first_wave_migrations_ready": false,
   "consumers": [
