@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
@@ -12,7 +12,7 @@ import { generateClientSecret, hashClientSecret } from '../../src/lib/oauth/secr
 import { getV1AudienceDefinitions, verifyRuntimeSnapshot } from '../../src/lib/oauth/v1/contract.js';
 import { planV1GrantMigration } from '../../src/lib/oauth/v1/grant-migration.js';
 import { resource, scope, type Mandate, type Phase } from '../../src/lib/oauth/v1/owner-inquiry.js';
-import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 
 test('mixed source/runtime and a generic backfill cannot enroll this audience', () => {
   const snapshot = JSON.parse(fs.readFileSync('generated/minimal-auth-v1/runtime-contract.json', 'utf8'));
@@ -240,6 +240,41 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
     assert.deepEqual(Object.keys(claims).sort(),
       ['iss','sub','aud','client_id','principal_type','version','scope','type','token_use','jti','iat','nbf','exp'].sort());
     assert.notEqual(claims.jti, signer.verifyV1DirectMachineToken((await post()).body.access_token, resource).jti);
+    // Opt in only with an explicit reviewed Core source pin. Replace transport
+    // only. Use this test's real issuer and the actual Core token verifier.
+    let paired: (() => Promise<number>) | undefined;
+    const core = process.env.TEST_OWNER_INQUIRY_CORE_ROOT;
+    const sha = process.env.TEST_OWNER_INQUIRY_CORE_SHA;
+    if (core || sha) {
+      assert.ok(core && sha && /^[0-9a-f]{40}$/.test(sha));
+      const paths = ['packages/product-api/src/owner-inquiry/auth.js',
+        'packages/product-api/src/owner-inquiry/protocol.js', 'packages/product-api/src/scheduler-auth.js',
+        'packages/notification-ingress/src/auth.js'];
+      const git = (...args: string[]) => run('/usr/bin/git', ['-C', core, ...args]).toString().trim();
+      assert.equal(git('rev-parse', 'HEAD'), sha);
+      assert.equal(git('diff', '--name-only', sha, '--', ...paths), '');
+      const { authenticate } = await import(pathToFileURL(path.resolve(core, paths[0])).href);
+      const { getWorkflowKeyring } = await import('../../src/lib/oauth/workflow-keyring.js');
+      const cfg = { auth_origin: 'https://synthetic.invalid', jwks_url: 'https://synthetic.invalid/.well-known/jwks.json',
+        client_id: target.client_id, subject_id: target.principal_id, issuer: 'auth-service' };
+      const basic = 'Basic ' + Buffer.from(target.client_id + ':' + secret).toString('base64');
+      let requests = 0;
+      paired = () => authenticate(cfg, basic, Date.now, async (url: string, req: RequestInit) => {
+        if (url === cfg.jwks_url && req.method === 'GET') {
+          return { status: 200, body: { keys: getWorkflowKeyring().jwksKeys } };
+        }
+        assert.equal(url, cfg.auth_origin + '/oauth/token');
+        assert.equal(req.method, 'POST');
+        requests++;
+        const response = await fetch(endpoint, { ...req, redirect: 'error' });
+        return { status: response.status, body: await response.json() };
+      });
+      await t.test('pinned Core validates each fresh Auth token without a cache', async () => {
+        assert.ok(await paired!() > Date.now());
+        assert.ok(await paired!() > Date.now());
+        assert.equal(requests, 2);
+      });
+    }
     await t.test('no extra, duplicate, malformed, cross-profile or unapproved grant', async () => {
       for (const bad of ['*', 'inquiry.*', scope + ' ' + scope, scope + ' inquiry.write', 'conversation.access', '']) {
         await denied(form.replace(scope, encodeURIComponent(bad)));
@@ -282,6 +317,7 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
     await cli('apply');
     await readback();
     await denied();
+    if (paired) await assert.rejects(paired(), (error: any) => error.status === 401);
     assert.equal(signer.verifyV1DirectMachineToken(result.body.access_token, resource).sub, target.principal_id);
     write('mandate', supply);
     write('approval', supplied);

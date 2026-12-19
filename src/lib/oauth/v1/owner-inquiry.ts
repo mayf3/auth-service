@@ -177,5 +177,5 @@ export async function verifyInquiryHolder(db: Store, t: Target, verifier: string
     && receipt.mandate.runtime_digest === initializeAuthContract('v1').runtimeDigest
     && isDeepStrictEqual(receipt.mandate.target, t), 'IDENTITY_REFUSED');
   const client = await verifyProjection(db, t, 'acknowledge');
-  requireState(client && client.secretHash === verifier, 'IDENTITY_REFUSED');
+  requireState(client && client.secretHash === verifier && Date.now() < receipt.mandate.close_at, 'IDENTITY_REFUSED');
 }

@@ -29,7 +29,11 @@ const security = fs.constants.O_NOFOLLOW;
 
 function checkedDirectory(value: string) {
   requireState(path.isAbsolute(value) && path.resolve(value) === fs.realpathSync(value)
+    && path.resolve(value) !== path.resolve(root)
     && !path.resolve(value).startsWith(path.resolve(root) + path.sep), 'DIRECTORY_REFUSED');
+  for (let d = path.resolve(value); d !== path.dirname(d); d = path.dirname(d)) {
+    requireState(!fs.existsSync(path.join(d, '.git')), 'GIT_DIRECTORY_REFUSED');
+  }
   const stat = fs.lstatSync(value);
   requireState(stat.isDirectory() && stat.uid === process.getuid?.()
     && (stat.mode & 0o7777) === 0o700, 'DIRECTORY_REFUSED');
