@@ -348,7 +348,7 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
     await t.test('private channel refuses other endpoints, bodies, proxy metadata and weaker TLS', async () => {
       await assert.rejects(local.direct({ ...jwks, maxVersion: 'TLSv1.2' }));
       for (const options of [{ path: '/api/health' }, { ...jwks, method: 'HEAD' }, { ...jwks, headers: { Authorization: basic } },
-        { ...jwks, headers: { Host: 'localhost:14431' } }, { ...jwks, headers: { Forwarded: 'for=fixture' } }]) {
+        { ...jwks, headers: { Host: '127.0.0.1:14432' } }, { ...jwks, headers: { Forwarded: 'for=fixture' } }]) {
         assert.equal((await local.direct(options)).status, 400);
       }
       for (const extra of [{ 'X-Forwarded-For': '127.0.0.1' }, { 'Proxy-Authorization': basic },
