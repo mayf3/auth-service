@@ -75,14 +75,16 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
       '-p ' + port + ' -h 127.0.0.1 -k ' + dir, '-w', 'start']);
     started = true;
     run('createdb', ['-h', '127.0.0.1', '-p', String(port), '-U', 'oi_test', 'oi_test']);
-    run(path.resolve('node_modules/.bin/prisma'), ['db', 'push', '--skip-generate', '--schema', 'prisma/schema.prisma']);
-    const migration = fs.readFileSync('prisma/migrations/20260718000100_minimal_auth_v1_additive/migration.sql', 'utf8');
-    const start = migration.indexOf('CREATE FUNCTION reject_auth_audit_mutation');
-    const end = migration.indexOf('CREATE TRIGGER "grant_change_audits_immutable"', start);
-    assert.ok(start > 0 && end > start);
-    const sql = (text: string) => run('psql', ['-X', '-h', '127.0.0.1', '-p', String(port), '-U', 'oi_test',
-      '-d', 'oi_test', '-v', 'ON_ERROR_STOP=1', '-c', text]);
-    sql(migration.slice(start, migration.indexOf(';', end) + 1));
+    // Bootstrap only the predecessor FK anchor. Apply the actual Auth migrations,
+    // including SQL-only constraints and immutable audit triggers omitted by db push.
+    const pg = ['-X', '-h', '127.0.0.1', '-p', String(port), '-U', 'oi_test', '-d', 'oi_test', '-v', 'ON_ERROR_STOP=1'];
+    const sql = (text: string) => run('psql', [...pg, '-c', text]);
+    sql('CREATE TABLE users (id UUID PRIMARY KEY)');
+    for (const name of [
+      '20260714000001_add_machine_principal_client', '20260718000100_minimal_auth_v1_additive',
+      '20260721000100_add_external_ref_idempotent', '20260721000300_add_request_digest',
+      '20260820000100_allow_ownerless_agent_principal', '202609140001_canonical_identity_foundation',
+    ]) run('psql', [...pg, '-f', path.join('prisma/migrations', name, 'migration.sql')]);
     const mcp = 'agent-core-mcp-conversation-v1';
     const row = getV1AudienceDefinitions().find((entry) => entry.audienceId === mcp)!;
     await db.authAudience.create({ data: { ...row, acceptedPrincipalTypes: [...row.acceptedPrincipalTypes],
@@ -132,7 +134,7 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
       write('mandate', { ...m, reason: 'other' });
       await cli('apply', false);
       write('mandate', m);
-      sql("ALTER TABLE auth_security_audits ADD CONSTRAINT fixture_fault CHECK (result <> 'committed')");
+      sql("ALTER TABLE auth_security_audits ADD CONSTRAINT fixture_fault CHECK (result <> 'success')");
       await cli('apply', false);
       assert.equal(await db.authAudience.count({ where: { audienceId: resource } }), 0);
       assert.equal(await db.authSecurityAudit.count(), 0);
@@ -288,6 +290,9 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
     const journal = await db.authSecurityAudit.findMany();
     const audit = await db.grantChangeAudit.findMany();
     assert.equal(journal.length, 5);
+    assert.ok(journal.every((row) => row.result === 'success'));
+    await assert.rejects(db.authSecurityAudit.deleteMany());
+    await assert.rejects(db.grantChangeAudit.deleteMany());
     assert.equal(audit.length, 2);
     assert.equal(audit.find((entry) => entry.changeType === 'revoke')?.expectedGrantVersion, 1);
     assert.equal(await db.machineAccessGrant.count({ where: { audienceId: resource } }), 0);

@@ -117,7 +117,7 @@ export async function history(db: Store): Promise<Receipt[]> {
     }
     const plan_sha256 = digest({ ...intent, unaffected_sha256, custody_sha256 });
     requireState(row.id === m.operation_id && row.requestCorrelationId === m.operation_id
-      && row.eventType === eventPrefix + m.phase && row.result === 'committed'
+      && row.eventType === eventPrefix + m.phase && row.result === 'success'
       && isDeepStrictEqual(details, { ...intent, unaffected_sha256, custody_sha256, plan_sha256, timestamp, disposition: 'committed' })
       && !receipts.some((r) => r.mandate.phase === m.phase || r.mandate.approval_ref === m.approval_ref),
     'AUDIT_REFUSED');

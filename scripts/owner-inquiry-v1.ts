@@ -246,7 +246,7 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
     checkMandate(m, previous, timestamp);
     const receipt: Receipt = { ...intent, plan_sha256, unaffected_sha256, custody_sha256, timestamp, disposition: 'committed' };
     await tx.authSecurityAudit.create({ data: {
-      id: m.operation_id, eventType: eventPrefix + m.phase, result: 'committed', timestamp: new Date(timestamp),
+      id: m.operation_id, eventType: eventPrefix + m.phase, result: 'success', timestamp: new Date(timestamp),
       requestCorrelationId: m.operation_id, details: receipt as Prisma.InputJsonObject,
     } });
     requireState(isDeepStrictEqual((await history(tx)).at(-1), receipt), 'AUDIT_WRITE_REFUSED');
