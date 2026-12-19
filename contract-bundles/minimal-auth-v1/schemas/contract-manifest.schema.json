@@ -12,7 +12,7 @@
       "const": "MINIMAL_AUTH_FOUNDATION_V1"
     },
     "contract_version": {
-      "const": "1.16.0"
+      "const": "1.17.0"
     },
     "lifecycle": {
       "type": "object",

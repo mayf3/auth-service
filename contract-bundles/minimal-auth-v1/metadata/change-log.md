@@ -563,3 +563,12 @@ they do not declare deployed version or downstream runtime conformance.
   `svc-workflow-service-missing-grant`, plus idempotent Prisma migration
   `20261219000100_svc_workflow_accept_service_principal`.
 
+
+## 1.17.0 — 2026-12-19
+
+- Append one SERVICE-only `agent-core-owner-inquiry-v1` with `inquiry.read`
+  under AUTH_SERVICE_OWNER_INQUIRY_V1. Preserve all 16 prior audience
+  projections in order and pin the new runtime projection.
+- Link all versioned metadata, fixtures, schema and loaders. The new
+  conformance case signs a synthetic fixture in memory with a disposable key.
+  Source review and isolated tests do not activate a service.

@@ -1,6 +1,15 @@
 {
-  "contract_version": "1.16.0",
+  "contract_version": "1.17.0",
   "instances": [
+    {
+      "id": "owner-inquiry-service",
+      "schema_file": "oauth.schema.json",
+      "value": {
+        "grant_type": "client_credentials",
+        "resource": "agent-core-owner-inquiry-v1",
+        "scope": "inquiry.read"
+      }
+    },
     {
       "id": "oauth-client-credentials-request",
       "schema_file": "oauth.schema.json",

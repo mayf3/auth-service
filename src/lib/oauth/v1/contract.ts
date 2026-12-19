@@ -99,7 +99,7 @@ export function verifyRuntimeSnapshot(value: unknown): RuntimeSnapshotPayload {
   if (actual !== parsed.runtimeDigest) {
     throw new Error('Minimal Auth V1 runtime snapshot digest mismatch.');
   }
-  if (parsed.payload.formatVersion !== 1 || !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.14.0', '1.15.0', '1.16.0'].includes(parsed.payload.contractVersion)) {
+  if (parsed.payload.formatVersion !== 1 || !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0'].includes(parsed.payload.contractVersion)) {
     throw new Error('Minimal Auth V1 runtime snapshot version is unsupported.');
   }
   const freeze = (parsed.payload.manifest.lifecycle as Record<string, unknown> | undefined)
@@ -107,6 +107,19 @@ export function verifyRuntimeSnapshot(value: unknown): RuntimeSnapshotPayload {
   if (freeze?.status !== 'frozen' || freeze.frozen !== true
     || freeze.implementation_authorized !== true) {
     throw new Error('Minimal Auth V1 runtime snapshot is not frozen and implementation-authorized.');
+  }
+  const { audienceRegistry, contractVersion, manifest } = parsed.payload;
+  if (contractVersion === '1.17.0') {
+    const rows = audienceRegistry.audiences;
+    if (manifest.contract_version !== contractVersion || manifest.audience_registry_version !== contractVersion
+      || audienceRegistry.registry_version !== contractVersion || audienceRegistry.status !== 'frozen'
+      || !Array.isArray(rows) || crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex')
+        !== '9832fed95e2b6f8e229bdf64c5e17f2792869ad493910d83f0e1eb79368ec274') {
+      throw new Error('Minimal Auth V1 runtime registry differs from the reviewed 1.17.0 source.');
+    }
+  } else if (Array.isArray(audienceRegistry.audiences)
+    && audienceRegistry.audiences.some((row) => row?.audience_id === 'agent-core-owner-inquiry-v1')) {
+    throw new Error('Owner inquiry requires a reviewed runtime registry.');
   }
   return parsed.payload;
 }
