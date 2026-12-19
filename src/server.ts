@@ -76,7 +76,9 @@ app.use(cors({
 }));
 
 app.use(express.json());
-app.use(express.urlencoded({ extended: false, verify: inquiry?.verify }));
+app.use(inquiry
+  ? express.urlencoded({ extended: false, verify: inquiry.verify })
+  : express.urlencoded({ extended: false }));
 
 // OAuth success, error and rate-limit responses must never be cached. This is
 // intentionally before the global limiter so its 429 response has the same rule.

@@ -247,7 +247,7 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
     let paired: (() => Promise<number>) | undefined;
     const core = process.env.TEST_OWNER_INQUIRY_CORE_ROOT;
     const sha = process.env.TEST_OWNER_INQUIRY_CORE_SHA;
-    if (core || sha) {
+    if (core || sha || process.env.TEST_OWNER_INQUIRY_CORE_TLS === '1') {
       assert.ok(core && sha && /^[0-9a-f]{40}$/.test(sha));
       const paths = ['packages/product-api/src/owner-inquiry/auth.js',
         'packages/product-api/src/owner-inquiry/protocol.js', 'packages/product-api/src/scheduler-auth.js',

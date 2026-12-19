@@ -89,8 +89,21 @@ test('bind collision closes only the selected channel and no other listener is a
   t.after(() => { occupied.close(); });
   await once(occupied, 'listening');
   const bound = privateBind(t, (occupied.address() as net.AddressInfo).port);
-  f.launch();
+  const channel = f.launch();
   await once(bound.server()!, 'error');
+  f.app.use(express.urlencoded({ extended: false }));
+  f.app.use('/oauth', channel.fence);
+  f.app.post('/oauth/token', (_req, res) => { res.status(204).end(); });
+  const business = f.app.listen(0, host);
+  t.after(() => { business.close(); });
+  await once(business, 'listening');
+  const port = (business.address() as net.AddressInfo).port;
+  assert.notEqual(port, 14431);
+  const post = (resource: string) => fetch('http://' + host + ':' + port + '/oauth/token', {
+    method: 'POST', body: new URLSearchParams({ grant_type: 'client_credentials', resource }),
+  });
+  assert.equal((await post('agent-core-owner-inquiry-v1')).status, 400);
+  assert.equal((await post('synthetic-other')).status, 204);
   assert.equal(bound.mock.mock.callCount(), 1);
   assert.equal(occupied.listening, true);
   assert.deepEqual(f.events, ['[owner-inquiry-tls] closed']);
