@@ -118,12 +118,13 @@ export function planV1GrantMigration(
   }
 
   for (const client of clients) {
-    if (client.allowedResources.includes(inquiry)) {
+    if (registryById.has(inquiry) && client.allowedResources.includes(inquiry)) {
       issues.push('owner inquiry cannot be supplied from legacy fields');
       continue;
     }
-    if (client.existingGrants.some((grant) => grant.audienceId === inquiry)) {
-      if (client.existingGrants.length !== 1 || client.allowedResources.length || client.allowedScopes.length) {
+    if (registryById.has(inquiry) && client.existingGrants.some((grant) => grant.audienceId === inquiry)) {
+      if (client.existingGrants.length !== 1 || client.allowedResources.length || client.allowedScopes.length
+        || client.existingGrants[0].version !== 1 || !sameSet(client.existingGrants[0].scopes, ['inquiry.read'])) {
         issues.push('owner inquiry identity is not dedicated');
       }
       continue;

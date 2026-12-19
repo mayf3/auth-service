@@ -263,7 +263,8 @@ test('real disposable PostgreSQL, generic SERVICE issuer and loopback HTTP prese
         await rejects({ scope: requested }, 'invalid_scope', 400);
       }
       await rejects({ resource: 'cross-mcp-conversation' }, 'invalid_target', 400);
-      await rejects({ resource: 'svc-workflow', scope: 'workflow.read' }, 'invalid_target', 400);
+      // Since 1.16.0 SERVICE is a valid workflow profile. This MCP client still lacks a workflow grant.
+      await rejects({ resource: 'svc-workflow', scope: 'workflow.read' }, 'invalid_scope', 400, 'machine_grant_missing');
     });
     await t.test('real foreign Audience Grants and legacy arrays cannot substitute for an MCP grant', async () => {
       const websiteFixture = {

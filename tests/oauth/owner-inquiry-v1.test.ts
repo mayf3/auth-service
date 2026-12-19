@@ -165,6 +165,12 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
     await t.test('one transfer, one independent acknowledgement and no stale replay', async () => {
       const delivery = mandate('deliver');
       await approve(delivery);
+      fs.renameSync(recipient, recipient + '-bound');
+      fs.mkdirSync(recipient, { mode: 0o700 });
+      await cli('apply', false);
+      assert.equal(fs.existsSync(destination), false);
+      fs.rmdirSync(recipient);
+      fs.renameSync(recipient + '-bound', recipient);
       fs.chmodSync(staged, 0o640);
       await cli('apply', false);
       fs.chmodSync(staged, 0o600);
@@ -246,6 +252,10 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
       await db.machineClient.update({ where: { id }, data: { status: 'revoked' } });
       await denied();
       await db.machineClient.update({ where: { id }, data: { status: 'active' } });
+      const current = await db.machineClient.findUniqueOrThrow({ where: { id } });
+      await db.machineClient.update({ where: { id: old.id }, data: { secretHash: current.secretHash } });
+      await denied();
+      await db.machineClient.update({ where: { id: old.id }, data: { secretHash: old.secretHash, updatedAt: old.updatedAt } });
       const p = { id: target.principal_id };
       await db.machinePrincipal.update({ where: p, data: { status: 'disabled' } });
       await denied();
@@ -264,6 +274,8 @@ test('dedicated migration, receipt, custody, real token route and revocation', {
       await denied();
       await db.machineAccessGrant.create({ data: { ...grant, scopes: [scope] } });
     });
+    // A missing delivery location must never prevent forward revocation.
+    fs.renameSync(recipient, recipient + '-unavailable');
     await approve(mandate('revoke'));
     await cli('apply');
     await readback();

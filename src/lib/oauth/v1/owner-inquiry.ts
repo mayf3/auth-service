@@ -75,7 +75,7 @@ export function transition(mandate: Mandate, prior: Phase | null) {
   };
 }
 export type Receipt = ReturnType<typeof transition> & {
-  plan_sha256: string; unaffected_sha256: string; timestamp: number; disposition: 'committed';
+  plan_sha256: string; unaffected_sha256: string; custody_sha256: string | null; timestamp: number; disposition: 'committed';
 };
 
 export function checkMandate(m: Mandate, previous: Receipt | null, at: number) {
@@ -110,10 +110,15 @@ export async function history(db: Store): Promise<Receipt[]> {
     checkMandate(m, prior, timestamp);
     const intent = transition(m, prior?.mandate.phase ?? null);
     const unaffected_sha256 = sha.parse(details.unaffected_sha256);
-    const plan_sha256 = digest({ ...intent, unaffected_sha256 });
+    const bound = m.phase !== 'registry' && m.phase !== 'revoke';
+    const custody_sha256 = bound ? sha.parse(details.custody_sha256) : null;
+    if (m.phase === 'deliver' || m.phase === 'acknowledge') {
+      requireState(custody_sha256 === prior?.custody_sha256, 'CUSTODY_CHAIN_REFUSED');
+    }
+    const plan_sha256 = digest({ ...intent, unaffected_sha256, custody_sha256 });
     requireState(row.id === m.operation_id && row.requestCorrelationId === m.operation_id
       && row.eventType === eventPrefix + m.phase && row.result === 'committed'
-      && isDeepStrictEqual(details, { ...intent, unaffected_sha256, plan_sha256, timestamp, disposition: 'committed' })
+      && isDeepStrictEqual(details, { ...intent, unaffected_sha256, custody_sha256, plan_sha256, timestamp, disposition: 'committed' })
       && !receipts.some((r) => r.mandate.phase === m.phase || r.mandate.approval_ref === m.approval_ref),
     'AUDIT_REFUSED');
     receipts.push(details);
@@ -157,6 +162,8 @@ export async function verifyProjection(db: Store, t: Target, stage: Phase | null
     && client.status === (revoked ? 'revoked' : 'active') && !!client.revokedAt === revoked
     && client.accessGrants.length === Number(active), 'CLIENT_REFUSED');
   if (active) {
+    requireState(await db.machineClient.count({ where: { secretHash: client.secretHash } }) === 1,
+      'SHARED_VERIFIER_REFUSED');
     const [grant] = client.accessGrants;
     requireState(grant.audienceId === resource && grant.version === 1 && isDeepStrictEqual(grant.scopes, [scope]),
       'GRANT_REFUSED');

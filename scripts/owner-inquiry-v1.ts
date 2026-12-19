@@ -33,7 +33,15 @@ function checkedDirectory(value: string) {
   const stat = fs.lstatSync(value);
   requireState(stat.isDirectory() && stat.uid === process.getuid?.()
     && (stat.mode & 0o7777) === 0o700, 'DIRECTORY_REFUSED');
-  return stat;
+  const exact = fs.lstatSync(value, { bigint: true });
+  return { path: path.resolve(value), dev: String(exact.dev), ino: String(exact.ino),
+    birth: String(exact.birthtimeNs), uid: String(exact.uid) };
+}
+function custodyBinding({ control, recipient }: Settings) {
+  const staging = checkedDirectory(control);
+  const delivery = checkedDirectory(recipient);
+  requireState(staging.dev === delivery.dev && staging.ino !== delivery.ino, 'CUSTODY_DIRECTORY_REFUSED');
+  return digest({ staging, delivery, filename });
 }
 function readProtected(file: string) {
   const fd = fs.openSync(file, fs.constants.O_RDONLY | security | fs.constants.O_NONBLOCK);
@@ -158,15 +166,12 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
     return identity(tx, settings);
   });
   const { control, recipient } = settings;
-  const access = checkedDirectory(control);
+  checkedDirectory(control);
   const m = mandateSchema.parse(readProtected(path.join(control, 'mandate.json')));
   const approval = cmd === 'plan' ? null : approvalSchema.parse(readProtected(path.join(control, 'approval.json')));
   const sourceFile = path.join(control, staged);
   const destination = path.join(recipient, filename);
-  if (m.phase === 'deliver' || m.phase === 'acknowledge' || m.phase === 'supply') {
-    const out = checkedDirectory(recipient);
-    requireState(out.dev === access.dev && out.ino !== access.ino, 'CUSTODY_DIRECTORY_REFUSED');
-  }
+  const custody_sha256 = m.phase === 'registry' || m.phase === 'revoke' ? null : custodyBinding(settings);
   let publish = false;
   const result = await db.$transaction(async (tx) => {
     if (cmd === 'apply') {
@@ -192,10 +197,13 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
     const prior = await history(tx);
     const previous = prior.at(-1) ?? null;
     const stage = previous?.mandate.phase ?? null;
+    if (m.phase === 'deliver' || m.phase === 'acknowledge') {
+      requireState(previous?.custody_sha256 === custody_sha256, 'CUSTODY_BINDING_REFUSED');
+    }
     const client = await verifyProjection(tx, m.target, stage);
     const match = prior.find((r) => r.mandate.operation_id === m.operation_id);
     if (match) {
-      requireState(match === previous && isDeepStrictEqual(match.mandate, m)
+      requireState(match === previous && match.custody_sha256 === custody_sha256 && isDeepStrictEqual(match.mandate, m)
         && (!approval || (approval.operation_id === m.operation_id && approval.plan_sha256 === match.plan_sha256)),
       'STALE_OR_CONFLICTING_REPLAY');
       if (stage === 'supply' || stage === 'deliver' || stage === 'acknowledge') {
@@ -217,9 +225,10 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
     }
     if (m.phase === 'supply') requireState(!fs.existsSync(sourceFile), 'EXISTING_CUSTODY');
     const unaffected_sha256 = await unaffected(tx, m.target);
-    const plan_sha256 = digest({ ...intent, unaffected_sha256 });
+    const plan_sha256 = digest({ ...intent, unaffected_sha256, custody_sha256 });
     if (!approval) return { status: 'plan', operation_id: m.operation_id, plan_sha256 };
     requireState(approval.operation_id === m.operation_id && approval.plan_sha256 === plan_sha256, 'PLAN_REFUSED');
+    if (custody_sha256) requireState(custodyBinding(settings) === custody_sha256, 'CUSTODY_DRIFT');
     createOnce(control, m.phase + '.attempt.json', approval);
     await mutate(tx, m, control, client);
     const after = await verifyProjection(tx, m.target, m.phase);
@@ -233,15 +242,17 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
       requireState(after);
       verifyCustody(sourceFile, m.target, after);
     }
-    requireState(await unaffected(tx, m.target) === unaffected_sha256, 'NON_TARGET_DRIFT');
     const timestamp = Date.now();
     checkMandate(m, previous, timestamp);
-    const receipt: Receipt = { ...intent, plan_sha256, unaffected_sha256, timestamp, disposition: 'committed' };
+    const receipt: Receipt = { ...intent, plan_sha256, unaffected_sha256, custody_sha256, timestamp, disposition: 'committed' };
     await tx.authSecurityAudit.create({ data: {
       id: m.operation_id, eventType: eventPrefix + m.phase, result: 'committed', timestamp: new Date(timestamp),
       requestCorrelationId: m.operation_id, details: receipt as Prisma.InputJsonObject,
     } });
     requireState(isDeepStrictEqual((await history(tx)).at(-1), receipt), 'AUDIT_WRITE_REFUSED');
+    await verifyProjection(tx, m.target, m.phase);
+    requireState(await unaffected(tx, m.target) === unaffected_sha256, 'NON_TARGET_DRIFT');
+    if (custody_sha256) requireState(custodyBinding(settings) === custody_sha256, 'CUSTODY_DRIFT');
     publish = m.phase === 'deliver';
     return { status: 'committed', operation_id: m.operation_id, phase: m.phase, plan_sha256 };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 10000 });
@@ -249,8 +260,7 @@ async function execute(db: PrismaClient, settings: Settings, cmd: Command) {
   // ambiguity requires readback or revocation. Never redisplay or regenerate.
   if (publish) {
     requireState(Date.now() < m.expires_at, 'DELIVERY_UNKNOWN');
-    checkedDirectory(control);
-    checkedDirectory(recipient);
+    requireState(custodyBinding(settings) === custody_sha256, 'DELIVERY_UNKNOWN');
     fs.linkSync(sourceFile, destination);
     syncDir(recipient);
     fs.unlinkSync(sourceFile);
