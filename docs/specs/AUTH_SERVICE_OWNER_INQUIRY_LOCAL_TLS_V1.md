@@ -1,6 +1,6 @@
 ---
 spec_id: AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1
-status: proposed
+status: accepted
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts
@@ -21,12 +21,19 @@ supersedes: []
 superseded_by: null
 owners:
   - mayf3
+accepted_by: "Root coordinator under explicit owner delegation for this bounded P0 only"
+accepted_at: "2026-12-19T14:16:02+00:00"
+accepted_reviewed_spec_commit: "f1c213d3e576dd631aea56f6ff03c482dcf18175"
+accepted_reviewed_spec_sha256: "6a8ad27d1df4804c259c1cc48bcd9fd751b586d02f29e409bb504db4c2e2d84e"
+acceptance_review_verdict: ACCEPT
 ---
 
 # AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1
 
-**Proposed for independent review.** [Preflight](../plans/AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1.route.json).
-Contract authority requires owner acceptance and integration into Auth main.
+**Accepted under explicit owner delegation.** [Preflight](../plans/AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1.route.json).
+Independent reviewer project_types recommended ACCEPT for the exact proposal
+above against 842c1c53538463fe799a0287bed603f4115e4792. The preflight remains
+the proposal-stage record. Contract authority applies after integration into Auth main.
 Production activation, trust installation, provisioning and real work remain separate.
 
 ## Boundary and evidence
