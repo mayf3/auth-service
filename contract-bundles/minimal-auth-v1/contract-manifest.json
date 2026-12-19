@@ -4,10 +4,10 @@
   "contract_version": "1.17.0",
   "lifecycle": {
     "contract_bundle_freeze": {
-      "status": "draft",
-      "frozen": false,
-      "implementation_authorized": false,
-      "reviewed_source_git_commit": null
+      "status": "frozen",
+      "frozen": true,
+      "implementation_authorized": true,
+      "reviewed_source_git_commit": "3dc98f0ab8bafee6e6e32c6bb65ca8cb648eceee"
     },
     "production_deployment": {
       "status": "not_ready",

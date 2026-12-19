@@ -1,6 +1,6 @@
 {
   "contract_version": "1.17.0",
-  "contract_bundle_freeze_allowed": false,
+  "contract_bundle_freeze_allowed": true,
   "gates": [
     {
       "id": "GATE-REMOTE-CONSUMER-SHAS",
@@ -84,12 +84,16 @@
       "id": "GATE-OWNER-INQUIRY-REVIEW",
       "state_domain": "contract_bundle_freeze",
       "blocks_contract_bundle_freeze": true,
-      "status": "open",
+      "status": "closed",
       "owner": "independent-contract-reviewer",
       "evidence": [
-        "AUTH_SERVICE_OWNER_INQUIRY_V1"
+        "AUTH_SERVICE_OWNER_INQUIRY_V1",
+        "auth-service@3dc98f0ab8bafee6e6e32c6bb65ca8cb648eceee",
+        "tree@5e4fd07e12dd765a196fdee6f7f568d986ec806c",
+        "diff-sha256@7e72db344093faedc9a3be0218e84dd10ffd1ce783529d5b56ea0e1dd51f38bc",
+        "docs/plans/AUTH_SERVICE_OWNER_INQUIRY_V1.implementation.md"
       ],
-      "reason": "Independent review of the 1.17.0 candidate is pending."
+      "reason": "2026-12-19 independent coordinator review of CTR-OI-001 passed on the exact draft. Source freeze only. Issuance, migration, paired verification and activation remain separate."
     }
   ]
 }

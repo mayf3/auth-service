@@ -49,3 +49,15 @@ own separately authorized and independently verified operation.
 Done when the exact local commits, affected tests, digests, remaining
 limits and sanitized receipt are handed off for review. The absence of a
 global activation record precludes any claim of production effectiveness.
+
+## EVD-OI-IMPL-001 — CTR-OI-001 independent candidate review
+
+On 2026-12-19 Root, outside the implementation author role (history), reviewed
+draft `3dc98f0ab8bafee6e6e32c6bb65ca8cb648eceee` on unchanged base
+`a6c3a0cd6e0c3f364c2556fc81dfa57a04af94fd`. The coordinator reported PASS
+and authorized source freeze. Review checked all 16 prior entries in order,
+the exact accepted addition, 1.17 version coherence, closed draft behavior,
+negative cases and version-specific test changes. The reviewer independently
+ran `git diff --check` and `node contract-bundles/minimal-auth-v1/validate.mjs`.
+The draft's sole contract freeze blocker was the outstanding review.
+This closes only that blocker. No live or paired execution was reviewed.
