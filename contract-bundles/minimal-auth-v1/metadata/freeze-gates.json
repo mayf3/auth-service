@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.16.0",
+  "contract_version": "1.17.0",
   "contract_bundle_freeze_allowed": true,
   "gates": [
     {
@@ -79,6 +79,21 @@
         "pilot1156-review-20261018/auth-source-evidence/ccr/candidate-independent-review.json"
       ],
       "reason": "Independent affected-source narrow review by /root/pilot_packet_audit passed the exact 1.14.0 MCP SERVICE source candidate 2717e6e12806b53df580d45a5a7a1ad1f849f955 on 2026-10-18 with zero Blocker/High findings. This closes source review only; actual isolated runtime conformance and final test/freeze delta review remain separate, and no production effect is authorized."
+    },
+    {
+      "id": "GATE-OWNER-INQUIRY-REVIEW",
+      "state_domain": "contract_bundle_freeze",
+      "blocks_contract_bundle_freeze": true,
+      "status": "closed",
+      "owner": "independent-contract-reviewer",
+      "evidence": [
+        "AUTH_SERVICE_OWNER_INQUIRY_V1",
+        "auth-service@3dc98f0ab8bafee6e6e32c6bb65ca8cb648eceee",
+        "tree@5e4fd07e12dd765a196fdee6f7f568d986ec806c",
+        "diff-sha256@7e72db344093faedc9a3be0218e84dd10ffd1ce783529d5b56ea0e1dd51f38bc",
+        "docs/plans/AUTH_SERVICE_OWNER_INQUIRY_V1.implementation.md"
+      ],
+      "reason": "2026-12-19 independent coordinator review of CTR-OI-001 passed on the exact draft. Source freeze only. Issuance, migration, paired verification and activation remain separate."
     }
   ]
 }

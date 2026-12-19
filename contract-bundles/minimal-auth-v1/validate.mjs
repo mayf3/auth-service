@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -392,7 +393,7 @@ const audienceIds = registry.audiences.map((audience) => audience.audience_id);
 const audienceById = new Map(registry.audiences.map((audience) => [audience.audience_id, audience]));
 check(new Set(audienceIds).size === audienceIds.length, 'registry: duplicate Audience ID');
 check([...audienceIds].sort(asciiCompare).join('\0')
-  === ['adc-v2', 'agent-core-mcp-conversation-v1', 'agent-core-notification-ingress-v1', 'agent-core-website-human-v1', 'agent-core-website-transport-v1', 'agent-directory', 'agent-principal-resolution', 'agent-session-messaging', 'execution-history', 'identity-directory', 'life-workbench', 'scheduler', 'svc-auth', 'svc-forum', 'svc-okr', 'svc-workflow'].sort(asciiCompare).join('\0'), 'registry: first-wave Audience set changed');
+  === ['adc-v2', 'agent-core-owner-inquiry-v1', 'agent-core-mcp-conversation-v1', 'agent-core-notification-ingress-v1', 'agent-core-website-human-v1', 'agent-core-website-transport-v1', 'agent-directory', 'agent-principal-resolution', 'agent-session-messaging', 'execution-history', 'identity-directory', 'life-workbench', 'scheduler', 'svc-auth', 'svc-forum', 'svc-okr', 'svc-workflow'].sort(asciiCompare).join('\0'), 'registry: first-wave Audience set changed');
 check(JSON.stringify(audienceById.get('execution-history')) === JSON.stringify({
   "audience_id": "execution-history",
   "resource_service": "execution-history",
@@ -437,6 +438,29 @@ check(JSON.stringify(sessionMessagingAudience) === JSON.stringify({
   freeze_ready: true,
   notes: 'Registered by AUTH_SERVICE_AGENT_SESSION_MESSAGING_AUDIENCE_CCR_V2 for canonical send and independently granted caller-owned exact-turn inspection consumed by dsh-agent-core AGENT_CORE_AGENT_SESSION_MESSAGING_V2.',
 }), 'registry: agent-session-messaging V2 Audience changed');
+
+check(crypto.createHash('sha256').update(JSON.stringify(registry.audiences.slice(0, 16))).digest('hex')
+  === '7a3c97d3e7331933239f73a563cc7dc9fe45c0f6753ba0b66d74379142b0819b',
+'registry: changed an existing 1.16.0 audience or order');
+check(JSON.stringify(registry.audiences[16]) === JSON.stringify({
+  "audience_id": "agent-core-owner-inquiry-v1",
+  "resource_service": "agent-core-owner-inquiry-v1",
+  "scope_namespace": "inquiry",
+  "accepted_principal_types": [
+    "service"
+  ],
+  "human_access_enabled": false,
+  "machine_access_enabled": true,
+  "delegated_access_enabled": false,
+  "registered_scopes": [
+    "inquiry.read"
+  ],
+  "status": "active",
+  "freeze_ready": true,
+  "notes": "Dedicated Personal SERVICE for a restricted Core owner inquiry."
+}),
+  'registry: exact SERVICE owner inquiry entry required');
+check(manifest.audience_registry_version === registry.registry_version, 'manifest: registry linkage mismatch');
 
 const mcpConversationAudience = audienceById.get('agent-core-mcp-conversation-v1');
 check(JSON.stringify(mcpConversationAudience) === JSON.stringify({
@@ -554,6 +578,51 @@ for (const [fixtureName, exactScope] of [
     && fixture?.authorization_context?.machine_access_grants?.['agent-session-messaging']?.join(' ') === exactScope,
   `session messaging V2: fixture ${fixtureName} does not prove exact independent scope issuance`);
 }
+// No bearer or private key is part of the new fixture on disk.
+function checkOwnerInquiry() {
+  const request = schemaInstances.instances.find((item) => item.id === 'owner-inquiry-service')?.value;
+  const resource = 'agent-core-owner-inquiry-v1';
+  const scope = 'inquiry.read';
+  check(request?.grant_type === 'client_credentials' && request.resource === resource
+    && request.scope === scope, 'owner inquiry: missing exact direct request');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const header = { kid: 'owner-inquiry-fixture', alg: 'RS256' };
+  const keys = { keys: [{ ...publicKey.export({ format: 'jwk' }), ...header, use: 'sig' }] };
+  const kids = validatePublicJwks(keys);
+  const claims = {
+    iss: 'auth-service', sub: '10000000-0000-4000-8000-000000000017', principal_type: 'service',
+    aud: resource, client_id: 'fixture-owner-inquiry', scope, type: 'access', token_use: 'access',
+    version: 'v1', jti: 'owner-inquiry-fixture-only', iat: positive.now, nbf: positive.now, exp: positive.now + 600,
+  };
+  const input = [header, claims].map((value) => Buffer.from(JSON.stringify(value)).toString('base64url')).join('.');
+  const signature = crypto.sign('RSA-SHA256', Buffer.from(input), privateKey);
+  verifyCompactJwt(input + '.' + signature.toString('base64url'), keys, header, claims);
+  assertSchemaInstance(schemaValidators, 'token-profiles.schema.json', claims, 'owner-inquiry-service');
+  function validate(patch, grants = { [resource]: [scope] }) {
+    validateFixture({ header, profile: 'direct_machine_access', claims: { ...claims, ...patch },
+      authorization_context: { requested_scope: scope, machine_access_grants: grants },
+    }, manifest, audienceById, kids, positive.now);
+  }
+  validate({});
+  for (const [patch, grants, expected] of [
+    [{ principal_type: 'agent', agent_id: 'synthetic' }, undefined, 'AUDIENCE_PROFILE_NOT_ACCEPTED'],
+    [{ agent_id: 'synthetic' }, undefined, 'PROFILE_FORBIDDEN_CLAIM'],
+    [{ act: {} }, undefined, 'PROFILE_FORBIDDEN_CLAIM'],
+    [{ scope: 'inquiry.read inquiry.read' }, undefined, 'INVALID_SCOPE_WIRE'],
+    [{ scope: 'conversation.access' }, undefined, 'INVALID_SCOPE_NAMESPACE'],
+    [{}, {}, 'INVALID_SCOPE_GRANT'],
+    [{}, { 'agent-core-mcp-conversation-v1': ['conversation.access'] }, 'INVALID_SCOPE_GRANT'],
+  ]) {
+    try {
+      validate(patch, grants);
+      errors.push('owner inquiry: accepted negative ' + expected);
+    } catch (error) {
+      check(error.code === expected, 'owner inquiry: expected ' + expected + ', got ' + error.code);
+    }
+  }
+}
+checkOwnerInquiry();
+
 const mcpFixture = positiveByName.get('direct-service-mcp-conversation');
 check(Boolean(mcpFixture), 'MCP conversation: missing signed SERVICE positive fixture');
 check(mcpFixture?.profile === 'direct_machine_access'

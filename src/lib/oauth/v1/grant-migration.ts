@@ -87,6 +87,8 @@ export function planV1GrantMigration(
   storedAudiences: readonly StoredAudienceDefinition[],
   clients: readonly LegacyMachineClientGrantSource[],
 ): GrantMigrationPlan {
+  // Owner inquiry has a protected first-supply protocol and no legacy source.
+  const inquiry = 'agent-core-owner-inquiry-v1';
   const issues: string[] = [];
   const registryById = new Map(registry.map((audience) => [audience.audienceId, audience]));
   const storedById = new Map(storedAudiences.map((audience) => [audience.audienceId, audience]));
@@ -97,6 +99,10 @@ export function planV1GrantMigration(
   for (const audience of registry) {
     const stored = storedById.get(audience.audienceId);
     if (!stored) {
+      if (audience.audienceId === inquiry) {
+        issues.push('owner inquiry requires an independently approved registry migration');
+        continue;
+      }
       audienceCreates.push({ kind: 'audience', audience });
       continue;
     }
@@ -112,6 +118,17 @@ export function planV1GrantMigration(
   }
 
   for (const client of clients) {
+    if (registryById.has(inquiry) && client.allowedResources.includes(inquiry)) {
+      issues.push('owner inquiry cannot be supplied from legacy fields');
+      continue;
+    }
+    if (registryById.has(inquiry) && client.existingGrants.some((grant) => grant.audienceId === inquiry)) {
+      if (client.existingGrants.length !== 1 || client.allowedResources.length || client.allowedScopes.length
+        || client.existingGrants[0].version !== 1 || !sameSet(client.existingGrants[0].scopes, ['inquiry.read'])) {
+        issues.push('owner inquiry identity is not dedicated');
+      }
+      continue;
+    }
     const inScopeResources = sortedUnique(
       client.allowedResources.filter((resource) => registryById.has(resource)),
     );

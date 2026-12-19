@@ -40,16 +40,16 @@ function readBundle(relative: string): any {
 test('MCP SERVICE audience and all thirteen base projections survive website composition', () => {
   const registry = readBundle('audience-registry.json');
   assert.deepEqual(registry.audiences[12], exactAudience);
-  assert.equal(registry.audiences.length, 16);
+  assert.equal(registry.audiences.length, 17);
   // v1.16.0 intentionally extends audiences[0] (svc-workflow) to ['agent', 'service'];
   // verify audiences[0] and confirm all other base entries (indices 1..12) remain untouched.
   assert.equal(registry.audiences[0].audience_id, 'svc-workflow');
   assert.deepEqual(registry.audiences[0].accepted_principal_types, ['agent', 'service']);
   assert.equal(registry.audiences[12].audience_id, resource);
-  assert.equal(registry.registry_version, '1.16.0');
-  assert.equal(readBundle('contract-manifest.json').contract_version, '1.16.0');
-  assert.equal(readBundle('contract-manifest.json').audience_registry_version, '1.16.0');
-  assert.equal(readBundle('schemas/contract-manifest.schema.json').properties.contract_version.const, '1.16.0');
+  assert.equal(registry.registry_version, '1.17.0');
+  assert.equal(readBundle('contract-manifest.json').contract_version, '1.17.0');
+  assert.equal(readBundle('contract-manifest.json').audience_registry_version, '1.17.0');
+  assert.equal(readBundle('schemas/contract-manifest.schema.json').properties.contract_version.const, '1.17.0');
 });
 
 test('MCP signed fixture proves the SERVICE profile and opaque exact scope with fail-closed negatives', () => {
@@ -80,7 +80,7 @@ test('MCP signed fixture proves the SERVICE profile and opaque exact scope with 
 test('actual generated loader accepts only the frozen source version, digest and authorization', () => {
   resetAuthContractForTests();
   const identity = initializeAuthContract('v1');
-  assert.equal(identity.contractVersion, '1.16.0');
+  assert.equal(identity.contractVersion, '1.17.0');
   const snapshot = JSON.parse(readFileSync(resolve('generated/minimal-auth-v1/runtime-contract.json'), 'utf8'));
   assert.equal(verifyRuntimeSnapshot(snapshot).reviewedSourceGitCommit,
     readBundle('contract-manifest.json').lifecycle.contract_bundle_freeze.reviewed_source_git_commit);
@@ -263,7 +263,8 @@ test('real disposable PostgreSQL, generic SERVICE issuer and loopback HTTP prese
         await rejects({ scope: requested }, 'invalid_scope', 400);
       }
       await rejects({ resource: 'cross-mcp-conversation' }, 'invalid_target', 400);
-      await rejects({ resource: 'svc-workflow', scope: 'workflow.read' }, 'invalid_target', 400);
+      // Since 1.16.0 SERVICE is a valid workflow profile. This MCP client still lacks a workflow grant.
+      await rejects({ resource: 'svc-workflow', scope: 'workflow.read' }, 'invalid_scope', 400, 'machine_grant_missing');
     });
     await t.test('real foreign Audience Grants and legacy arrays cannot substitute for an MCP grant', async () => {
       const websiteFixture = {
