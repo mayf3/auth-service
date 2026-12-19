@@ -31,6 +31,7 @@ import {
   issueV1DirectToken,
   type V1DirectTokenParams,
 } from '../lib/oauth/v1/direct.js';
+import { resource as inquiryResource, scope as inquiryScope } from '../lib/oauth/v1/owner-inquiry.js';
 import { V1OAuthError } from '../lib/oauth/v1/errors.js';
 import {
   authorizeV1TokenExchange,
@@ -117,6 +118,24 @@ export function createOAuthRouter(deps?: OAuthRouterDependencies): Router {
     }
 
     const { scope: validatedScope, resource: validatedResource } = parsed.data;
+
+    if (validatedResource === inquiryResource) {
+      const headers = req.rawHeaders.filter((_, i) => i % 2 === 0).map((key) => key.toLowerCase());
+      if (env.AUTH_CONTRACT_MODE !== 'v1' || validatedScope !== inquiryScope
+        || Object.keys(rawBody).length !== 3 || req.originalUrl.includes('?')
+        || !/^application\/x-www-form-urlencoded(?:;\s*charset=utf-8)?$/i.test(contentType)
+        || headers.filter((key) => key === 'authorization').length !== 1
+        || headers.filter((key) => key === 'content-type').length !== 1) {
+        throw new OAuthHttpError(400, 'invalid_request');
+      }
+      const basic = extractBasicAuth(req);
+      const canonical = Buffer.from(basic.clientId + ':' + basic.clientSecret).toString('base64');
+      if (req.headers.authorization !== 'Basic ' + canonical
+        || !/^[A-Za-z0-9._-]{1,256}$/.test(basic.clientId)
+        || !/^[A-Za-z0-9_-]{43}$/.test(basic.clientSecret)) {
+        throw new OAuthHttpError(401, 'invalid_client');
+      }
+    }
 
     // Extract Basic Auth
     const { clientId, clientSecret } = extractBasicAuth(req);

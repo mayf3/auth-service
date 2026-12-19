@@ -1,3 +1,4 @@
+import { resource as inquiryResource, verifyInquiryHolder, type Store } from './owner-inquiry.js';
 import { prisma } from '../../../lib/prisma.js';
 import { verifyClientSecret } from '../secret.js';
 import { auditLog } from '../audit.js';
@@ -123,6 +124,15 @@ export async function authorizeV1DirectToken(
   const granted = new Set(grant.scopes);
   if (requestedScopes.split(' ').some((scope) => !granted.has(scope))) {
     throw new V1OAuthError('invalid_scope', 'requested_scope_not_granted');
+  }
+  if (params.resource === inquiryResource) {
+    try {
+      await verifyInquiryHolder(database as Store, {
+        principal_id: client.principal.id, machine_client_id: client.id, client_id: client.clientId,
+      }, client.secretHash);
+    } catch {
+      invalidClient('inquiry_identity_unverified');
+    }
   }
   return {
     principalId: client.principal.id,
