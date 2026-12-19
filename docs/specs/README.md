@@ -30,6 +30,7 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 
 | Spec ID | Kind | Status | Implementation authority | Purpose |
 |---|---|---|---|---|
+| [`AUTH_SERVICE_OWNER_INQUIRY_V1`](AUTH_SERVICE_OWNER_INQUIRY_V1.md) | implementation | accepted under explicit owner delegation | contracts only after paired acceptance and main integration | Dedicated Personal SERVICE for one restricted Core owner inquiry. No production authority. |
 | `AUTH_SERVICE_MCP_CONVERSATION_PILOT_SUPPLY_V2` | implementation | accepted by qualified delegated coordinator, 2026-10-18; active after main merge | contracts after accepted authority is in the implementation base | Whole Supply successor to V1: finite authenticated pilot delegation, automatic per-phase mandates, exact Agent@1 to SERVICE@2 CAS/audit and protected custody; PR92 acceptance audit records the named policy. |
 | `AUTH_SERVICE_MCP_CONVERSATION_PILOT_SUPPLY_V1` | implementation | superseded as a whole by V2 in the atomic PR92 lifecycle transition; effective after main merge | historical authority only after transition | Original Auth90 acceptance metadata and body retained unchanged; current successor is Supply V2. |
 | `AUTH_SERVICE_MCP_CANDIDATE_RELEASE_V1` | implementation | accepted by qualified delegated coordinator, 2026-10-18; active after main merge | contracts after accepted authority is in the implementation base | Original Auth single-job pre-listen candidate/DB verification, one attempt, permanent privilege drop and stopped failure; acceptance itself performs no operation. |

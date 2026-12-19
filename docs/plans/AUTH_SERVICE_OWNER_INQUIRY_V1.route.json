@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "task_id": "AUTH_SERVICE_OWNER_INQUIRY_V1",
+  "target_repository": "mayf3/auth-service",
+  "goal": "Prepare an isolated Auth proposal for a dedicated Personal SERVICE used only for a single approved Core owner inquiry.",
+  "current_gap": "The registered MCP caller and its BIP pilot have a separate purpose. No dedicated Personal inquiry audience or bounded supply contract is present at the selected base.",
+  "done_when": "The proposed Spec, index entry and this preflight are checked and committed locally for independent review. No activation.",
+  "route_stage": "AUTHORITY_AUTHORING",
+  "authority_accepted_in_base": "NO",
+  "owner_decision_required": true,
+  "authority": {
+    "declared_action": "NEW", "ownership_known": true, "accepted_owner_exists": false,
+    "accepted_meaning_changed": false, "accepted_strict_addition": false, "proposed_target_named": false,
+    "proposal_scope_changed": false, "proposal_ownership_changed": false, "proposal_decision_identity_changed": false,
+    "implementation_authority": "none", "atomic_spec_implementation_permitted": false,
+    "parent": "MINIMAL_AUTH_FOUNDATION_V2",
+    "retained": "AUTH_SERVICE_AGENT_CORE_MCP_CONVERSATION_AUDIENCE_CCR_V1 and existing BIP caller stay independent. No migration or bridge."
+  },
+  "plan": {"complexity": "BOUNDED", "level": "BRIEF"},
+  "assurance": {"failure_consequence": "HIGH_RISK", "level": "CONTROLLED", "controlled_runbook_present": false},
+  "execution_mandate": {
+    "status": "VALID", "attributable": true, "target_bound": true, "actor_bound": true,
+    "environment_bound": true, "scope_bound": true, "allowed_effects_bound": true,
+    "forbidden_effects_bound": true, "exact_operation_bound": true, "done_when_bound": true,
+    "abort_conditions_bound": true, "secret_handling_bound": true, "receipt_bound": true,
+    "attempt_bounds_bound": true, "self_issued": false,
+    "reference": "2026-12-19 coordinator assignment to the Auth proposal author on codex/owner-inquiry-p0-20261219. One local docs-only candidate and its commit receipt. Stop on scope drift. No secrets, live targets, remote writes, code changes, acceptance or operational effects."
+  },
+  "write_surface": {"mutation_planned": true, "isolated": true},
+  "spec_gap_dependency": "LOAD_BEARING",
+  "evidence": {
+    "load_bearing_required": true, "reviewability": "PASS", "fabrication_observed": false, "failure_class": "NONE",
+    "scope": "Inspect the pinned sources in EVD-OI-001 and EVD-OI-002. No runtime evidence claimed."
+  },
+  "live_authority_gap": {
+    "state": "NONE", "expansion_frozen": false, "auto_delete": false, "permanent_grandfather": false,
+    "owner_disposition_present": false, "scope": "No live inspection performed."
+  },
+  "emergency": {
+    "state": "NONE", "action_kind": "NONE", "owner_authorized": false,
+    "incident_reference_present": false, "durable_new_behavior": false, "normal_authority_reconciliation_required": false
+  },
+  "review": {
+    "review_target_head": "PENDING_LOCAL_CANDIDATE",
+    "base_head": "c894f1ff26aba3dc36464cd07bcf4d24f14216d7",
+    "current_base_head": "c894f1ff26aba3dc36464cd07bcf4d24f14216d7",
+    "base_evidence": "Coordinator GitHub fetch_commit(main) at 2026-12-19 13:08 UTC. The local authoring tree is 15322853e1e8e2ba17ffc795e253a61b06e41e54.",
+    "target_head_changed": false, "relevant_base_impact": false, "full_rereview_required": false
+  },
+  "readiness": {"implementation_allowed": "NO", "merge_ready": "NO", "operation_allowed": "NO"},
+  "stop": {
+    "done_when_met": false, "expansion_triggered": false, "next_action": "RE_PREFLIGHT",
+    "boundary": "This is the pre-authoring snapshot. Review the exact local candidate independently. Recheck both authorities and base impact before any subsequent phase."
+  },
+  "findings": []
+}
