@@ -37,7 +37,13 @@ export type AuditEventType =
   | 'v1.shadow.obo'
   // ─── OBO Token Exchange (PR-B) ─────────────────────────────────────────
   | 'obo.token.issued'
-  | 'obo.token.failed';
+  | 'obo.token.failed'
+  // ─── HR_ONBOARDING_CONTROLLED_PROVISIONING_V1 (CTR-HRPROV-004/005) ─────
+  // Structured, secret-free provisioning receipt events; the clientSecret is
+  // never part of any AuditEvent payload.
+  | 'hr_onboarding_provision.provisioned'
+  | 'hr_onboarding_provision.rejected'
+  | 'hr_onboarding_provision.credentials_write_failed';
 
 export interface AuditEvent {
   timestamp: string;
