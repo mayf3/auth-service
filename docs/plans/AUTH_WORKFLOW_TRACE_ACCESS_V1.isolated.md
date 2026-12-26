@@ -85,6 +85,19 @@ npm run test:contract-v1
 - 运行 `initializeAuthContract('v1')`、`initializeV1TokenIssuer()`，检查官方生成快照，挂载真实 [oauthRouter](../../src/routes/oauth.ts) 和 [wellKnownRouter](../../src/routes/well-known.ts)，沿用表单解析、错误映射、no-store 和限流。只允许当前隔离进程受信监听的 direct 路径，禁止注入假签发函数。用本地 TLS 1.3 绑定 `127.0.0.1` 独占临时端口，证书仅含该 IP，消费者单独固定本次 CA 和 exact origin。拒绝跳转、明文、系统安装 CA、其他受众及通用管理接口。禁止占用 4001、14431 或复用 Owner Inquiry 通道。
 - 就绪证据包括实际 PID、源和运行摘要、隔离库指纹、HTTPS origin、CA 公开指纹与 JWKS 可读性。各接收方经同一 origin 的 `POST /oauth/token` 实取 direct 票，按 `GET /.well-known/jwks.json` 本地验签。验证真实拒绝、三仓收件、单 ID 读取、不可越权和早停。不得预签或替代 Svc 的权限。区分测试进程通过、全量服务启动和生产发行。
 
+### 可选扩展 · 外部接收端联验
+
+仅在批准的隔离用例需要验证 Forum 或 KICK 出站义务时，按启用项追加下列合成 AGENT 和专用客户。原七个客户及其授权不变。未选的客户不创建、不传递。该实例若实际产生相关义务，缺少对应处置证据不能签为完整。这里的接收端只证明本次隔离处置，不证明真实论坛发帖、生产 Core 接单、任务执行或 WTI 对端交接。
+
+| 新增合成主体与客户 | audience | 精确 scope | 唯一接收端 |
+|---|---|---|---|
+| G.forum / `forum` | svc-forum | `forum.read forum.write` | 隔离 Forum 接收端的线程查找、建帖与回复 |
+| H.kick / `kick` | svc-workflow | `workflow.execute` | 隔离 KICK 接收端的 `POST /workflow-execution/kicks` |
+
+1. 按[注册表](../../contract-bundles/minimal-auth-v1/audience-registry.json)和 [CTR-FMG-002](../specs/AUTH_SERVICE_FORUM_MODERATOR_GRANT_SUPPLY_V1.md) 核对本次冻结运行快照。在真实临时库经批准的测试迁移登记缺少的既有受众，逐字段核对已存在行，不改变受众或扩大任何既有 grant。独立审批每个新客户的唯一完整 grant，按本节的合成身份及凭据流程创建，在同一受控事务写入版本 1 的精确授权与审计并只读复核。禁用旧数组回填、默认授权及生产供应脚本。注册表含 `forum.moderate` 不授予该权限。禁止 Trace、OBO、管理员权限及与其他客户共用主体。
+2. 在原 fd 3 的同一条消息中仅向 `clients` 追加所选的 `forum` 或 `kick`，值沿用原四字段。协调者分别向 Svc 对应受信发送器一次性交付，接收端仅持验证所需的公有信息。真实发送器用独立 Basic 凭据请求同一隔离 Auth 的 [V1 direct 签发](../../src/lib/oauth/v1/direct.ts)，各自绑定上表的 resource 和 scope。KICK 须显式指定 `svc-workflow`，拒绝默认 `scheduler` 与 `workflow.execute` 的无效组合。禁止复用调度员、Owner Wake、静态票、伪造签发者或共享令牌缓存。
+3. OAuth、JWKS 和两个单独固定的本机 HTTPS 接收端均按本节的专用 TLS 和身份校验要求运行。若发送器当前只支持明文，等待隔离专用 HTTPS 配置就绪，禁止放宽原生产校验。两端分别用本次 JWKS 核对 RS256、kid、issuer、时间、票种、精确受众、scope、AGENT、sub、agent_id、client_id 及原批准动作。发错端、同受众错客户、未授权路径、增权、信任错误或明文降级均不得完成处置。对照脱敏签发审计、发送尝试、接收端持久处置记录与确切回执，分辨请求、处理、确认和未知。失联或未启用不补发成功证据。按阶段四一并停发、清理和复核。
+
 ## 5. 阶段四 · 停发、清理及独立复验
 
 | 验收 | 必需证据 | 失败处置 |
