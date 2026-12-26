@@ -95,6 +95,22 @@ test('ACC-AWTA-004/006/007 single-use closure, serial grant history, transaction
         assert.equal((await applyTraceChange(owned.node, env, winner, certificate)).replay, true);
         assert.deepEqual((await current())!.scopes, full);
       });
+      await t.test('out-of-band restoration cannot issue against a mismatched receipt', async () => {
+        process.env.JWT_SECRET = randomBytes(32).toString('hex');
+        const { authorizeV1DirectToken } = await import('../../src/lib/oauth/v1/direct.js');
+        const verify = (db: object = owned.verifier) => authorizeV1DirectToken({
+          resource: trace, clientId: id, clientSecret: clients.reader.secret, scope: 'trace.inspect',
+        }, db as any);
+        await verify();
+        await assert.rejects(owned.node.$transaction(async tx => {
+          await tx.machineAccessGrant.updateMany({
+            where: { machineClient: { clientId: id } }, data: { version: 1 },
+          });
+          await assert.rejects(verify(tx), { category: 'trace_audit_mismatch' });
+          throw new Error('rollback-only corruption fixture');
+        }), /rollback-only corruption fixture/);
+        await verify();
+      });
       await t.test('audit failure rolls back; a deleted version cannot authorize a later incarnation', async () => {
         owned.sql('REVOKE INSERT ON auth_security_audits FROM wti_writer');
         const before = await count();

@@ -1,3 +1,4 @@
+import { verifyTraceGrantReceipt } from './trace-migration.js';
 import { consumeTraceRequest, traceResource } from './trace-channel.js';
 import { resource as inquiryResource, verifyInquiryHolder, type Store } from './owner-inquiry.js';
 import { prisma } from '../../../lib/prisma.js';
@@ -17,6 +18,7 @@ interface DirectPrincipal {
   principalType: 'agent' | 'service';
   agentId: string | null;
   ownerUserId: string | null;
+  identityLifecycle?: { state: string } | null;
   status: 'active' | 'disabled';
 }
 
@@ -35,6 +37,7 @@ interface DirectClient {
   status: 'active' | 'revoked';
   principal: DirectPrincipal;
   accessGrants: DirectGrant[];
+  updatedAt?: Date;
   allowedScopes?: string[];
   allowedResources?: string[];
   trustedProxy?: unknown;
@@ -97,7 +100,7 @@ export async function authorizeV1DirectToken(
   const client = await database.machineClient.findUnique({
     where: { clientId: params.clientId },
     include: {
-      principal: true,
+      principal: trace ? { include: { identityLifecycle: true } } : true,
       ...(trace ? { trustedProxy: true } : {}),
       accessGrants: {
         ...(trace ? {} : { where: { audienceId: params.resource } }),
@@ -120,7 +123,8 @@ export async function authorizeV1DirectToken(
   if (trace && (client.clientId !== params.clientId || client.principal.id !== client.machinePrincipalId
     || client.trustedProxy !== null || client.allowedScopes?.length !== 0 || client.allowedResources?.length !== 0
     || client.accessGrants.length !== 1 || grant.audience.audienceId !== traceResource
-    || !Number.isSafeInteger(grant.version))) {
+    || (client.principal.principalType === 'agent' && client.principal.identityLifecycle?.state !== 'canonical')
+    || !client.updatedAt || !Number.isSafeInteger(grant.version))) {
     throw new V1OAuthError('temporarily_unavailable', 'trace_binding_invalid');
   }
   const mismatch = findV1AudienceMismatch(runtimeAudience, grant.audience);
@@ -131,6 +135,14 @@ export async function authorizeV1DirectToken(
     || new Set(grant.scopes).size !== grant.scopes.length
     || grant.scopes.some((scope) => !runtimeAudience.registeredScopes.includes(scope))) {
     throw new V1OAuthError('temporarily_unavailable', 'machine_grant_state_invalid');
+  }
+  if (trace) {
+    try {
+      await verifyTraceGrantReceipt(database as unknown as typeof prisma,
+        { ...client, updatedAt: client.updatedAt! }, grant);
+    } catch {
+      throw new V1OAuthError('temporarily_unavailable', 'trace_audit_mismatch');
+    }
   }
   const requestedScopes = canonicalV1Scope(params.scope, runtimeAudience.scopeNamespace);
   const granted = new Set(grant.scopes);

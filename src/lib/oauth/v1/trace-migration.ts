@@ -26,6 +26,35 @@ const eventType = 'workflow_trace_v1.migration';
 const target = { audienceId: trace };
 const grantSelection = { machineClientId: true, audienceId: true, version: true, scopes: true };
 
+type Holder = {
+  id: string; clientId: string; updatedAt: Date;
+  principal: { id: string; principalType: string; agentId: string | null };
+};
+function traceBinding(client: Holder) {
+  return {
+    machineClientId: client.id, principalId: client.principal.id,
+    principalType: client.principal.principalType, agentId: client.principal.agentId,
+    clientRevision: client.updatedAt.toISOString(),
+  };
+}
+async function historyDigest(db: Pick<Tx, 'grantChangeAudit'>, clientId: string) {
+  const history = await db.grantChangeAudit.findMany({ where: { clientId }, select: { id: true } });
+  return digest(history.map(row => row.id).sort());
+}
+
+// An accidental Grant row, client reassignment or restored pre-revocation grant is not
+// permission. Only the exact holder and projection at the audited history can issue.
+export async function verifyTraceGrantReceipt(
+  db: Pick<Tx, 'grantChangeAudit' | 'authSecurityAudit'>, client: Holder,
+  current: { scopes: string[]; version: number },
+) {
+  const result = { machineClientId: client.id, ...target, scopes: current.scopes, version: current.version };
+  const binding = digest([client.clientId, traceBinding(client), result, await historyDigest(db, client.clientId)]);
+  requireTrace(await db.authSecurityAudit.count({ where: {
+    eventType, result: 'success', details: { path: ['binding'], equals: binding },
+  } }) === 1);
+}
+
 export function registryRow() {
   const definition = getV1AudienceDefinitions().find(row => row.audienceId === trace);
   requireTrace(definition && initializeAuthContract('v1').contractVersion === '1.18.0');
@@ -91,16 +120,14 @@ async function inspect(tx: Tx, env: Deployment, raw: TraceChange) {
     requireTrace(client.status === 'active' && principal.status === 'active'
       && await tx.machineClient.count({ where: { secretHash: client.secretHash } }) === 1);
   }
-  const history = await tx.grantChangeAudit.findMany({ where: { clientId }, select: { id: true } });
   const after = op === 'REVOKE' ? null : {
     machineClientId: client.id, ...target, scopes,
     version: before ? before.version + Number(changed) : 1,
   };
   return {
     ...common, expectedGrantVersion: before?.version ?? null,
-    target: { machineClientId: client.id, principalId: principal.id,
-      principalType: principal.principalType, agentId: principal.agentId },
-    historyDigest: digest(history.map(row => row.id).sort()), before, after,
+    target: traceBinding(client),
+    historyDigest: await historyDigest(tx, clientId), before, after,
   };
 }
 export type TracePlan = Awaited<ReturnType<typeof inspect>>;
@@ -171,9 +198,10 @@ export function applyTraceChange(db: PrismaClient, env: Deployment, plan: TraceP
         beforeValue: before ?? Prisma.DbNull, afterValue: after ?? Prisma.DbNull,
       } });
     }
+    const holder = binding ? digest([plan.clientId, binding, after, await historyDigest(tx, plan.clientId!)]) : null;
     const audit = await tx.authSecurityAudit.create({ data: {
       eventType, result: 'success', requestCorrelationId: plan.changeId,
-      details: { closedEpoch: fence.closedEpoch, planDigest: digest(plan), envelopeDigest: digest(approved.fence),
+      details: { binding: holder, closedEpoch: fence.closedEpoch, planDigest: digest(plan), envelopeDigest: digest(approved.fence),
         operation: plan.operation, source: plan.source, approvalRef: plan.approvalRef, operatorId: plan.operatorId,
         resultDigest: digest(after), beforeDigest: digest(before) },
     } });
