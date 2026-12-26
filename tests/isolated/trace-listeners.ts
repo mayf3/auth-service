@@ -47,10 +47,10 @@ export async function startIssuer(test: Lab) {
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store').set('Pragma', 'no-cache');
-    if (!open || req.headers.host !== localhost + ':' + req.socket.localPort) return void res.sendStatus(403);
+    if (!open || req.headers.host !== localhost + ':' + req.socket.localPort) return void res.status(403).json({ error: 'invalid_target' });
     if (req.method === 'GET' && req.originalUrl === '/.well-known/jwks.json') jwksCount++;
     else if (req.method === 'POST' && req.originalUrl === '/oauth/token') oauthCount++;
-    else return void res.sendStatus(404);
+    else return void res.status(404).json({ error: 'invalid_request' });
     active++;
     res.once('close', () => active--);
     next();

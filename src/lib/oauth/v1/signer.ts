@@ -119,7 +119,10 @@ export function signV1DirectMachineToken(
     || !audience.acceptedPrincipalTypes.includes(params.principalType)) {
     throw new Error('V1 signer received a principal profile not accepted by the audience.');
   }
-  assertCanonicalV1Scope(params.scope, audience.scopeNamespace);
+  const scopes = assertCanonicalV1Scope(params.scope, audience.scopeNamespace);
+  if (params.audience === 'workflow-trace' && scopes.some(s => !audience.registeredScopes.includes(s))) {
+    throw new Error('Trace scope is not registered.');
+  }
   if (params.principalType === 'agent' && !params.agentId) {
     throw new Error('V1 Agent token requires agent_id.');
   }
@@ -317,7 +320,11 @@ export function verifyDirectWithPublicKeys(
     || claims.exp <= now - settings.clockSkewToleranceSeconds) {
     throw new Error('V1 Direct token has invalid time claims.');
   }
-  assertCanonicalV1Scope(claims.scope, audience.scopeNamespace);
+  const scopes = assertCanonicalV1Scope(claims.scope, audience.scopeNamespace);
+  if (expectedAudience === 'workflow-trace' && (claims.nbf !== claims.iat
+    || scopes.some(s => !audience.registeredScopes.includes(s)))) {
+    throw new Error('Trace profile mismatch.');
+  }
   return claims;
 }
 
