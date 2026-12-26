@@ -39,10 +39,21 @@ owners:
 
 ## 3. Authority and dependencies
 
-- 按 [开发治理 V2](AUTH_SERVICE_DEVELOPMENT_GOVERNANCE_ADOPTION_V2.md) 走 `AUTHOR / NEW + CONTROLLED / BRIEF / docs-first`。缺口是旧 [Execution History](EXECUTION_HISTORY_AUTH_CONTRACT_V1.md) 明令 audit 不授予解密或原文权。独立新增资源可保持旧合同原义。
+- 按 [开发治理 V2](AUTH_SERVICE_DEVELOPMENT_GOVERNANCE_ADOPTION_V2.md) 首轮为 NEW。本次在同一读取身份、授权迁移和撤销决定内修订 `4c2370d11b3fe8b893d997b7c3c6a2578d206884`，走 `AUTHOR / AMEND + CONTROLLED / EXEC_PLAN / docs-first`。缺口是旧 [Execution History](EXECUTION_HISTORY_AUTH_CONTRACT_V1.md) 明令 audit 不授予解密或原文权。独立新增资源可保持旧合同原义。
 - 父权威为 [Minimal Auth V2](../contracts/minimal-auth-v2/MINIMAL_AUTH_FOUNDATION_V2.md) 及其保留的 V1 [claims](../contracts/minimal-auth-v1/claims-and-profiles.md)、[grants](../contracts/minimal-auth-v1/grants-and-audiences.md)、[delegation](../contracts/minimal-auth-v1/delegation.md) 和 [conformance](../contracts/minimal-auth-v1/conformance.md)。保留 [Owner Inquiry](AUTH_SERVICE_OWNER_INQUIRY_V1.md) 专属版本和身份约束。
 - 跨仓输入为 Core Program 提案 `AGENT_CORE_WORKFLOW_TRACE_INFRASTRUCTURE_V1` 上述精确提交的 CTR-WTI-012 至 014。配套候选 `AGENT_CORE_WORKFLOW_TRACE_IMPLEMENTATION_V1`、`SVC_WORKFLOW_TRACE_SOURCE_V1`、`DSH_WORKFLOW_TRACE_CAPTURE_V1` 分别负责出口、工作流来源和会话采集。均无权修改本仓，本文也不授权其实施。
 - 本轮交付边界为可独立评审的提案、差异证据与反例。接受前应固定四仓对读版本、联合向量、Broker 所属权和撤权责任人，独立完成领域评审。各仓相应 authority 正式接受并进入实施基线后方能据其开发。若需改变旧票有效期、授权主体、撤权语义或既有强制版本守卫，重新预检，先由相应权威修订或替代。
+
+### 3.1 上位权威逐项处置
+
+| 现有责任 | 处置和不可越过的边界 |
+|---|---|
+| Minimal Auth V2 的 CTR-MAFV2-001 至 004、010、011，冻结的 [V0 机器票](../contracts/WORKFLOW_RS256_MACHINE_TOKEN_JWKS_V0.md) 与 [V0 委托](../contracts/WORKFLOW_AGENT_OBO_TOKEN_EXCHANGE_V0.md) | 保留。独立新增 direct audience，保留原 1.3.0 历史证据、V0 现有生产责任、原离线断言与切换次序。Trace 属于 `CUT_INTRODUCED_SURFACE`，不在当前生产面主张可用性。不得构建新的双协议发布制品。 |
+| 旧 execution-history、[Owner Inquiry 身份](AUTH_SERVICE_OWNER_INQUIRY_V1.md) 和[专属 TLS](AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1.md) | 保留。无旧 scope 扩展、无凭据迁移、无专属端口或授权仪式复用。旧运行摘要约束见 CTR-AWTA-008。 |
+| [身份基础](AUTH_SERVICE_CANONICAL_IDENTITY_FOUNDATION_V1.md) CTR-CIF-003 至 006、[主体登记](AUTH_SERVICE_CANONICAL_SUBJECT_ENROLLMENT_AND_SOURCE_BINDING_V1.md)、[轮换](AUTH_SERVICE_MACHINE_CREDENTIAL_ROTATION_AUTHORITY_V1.md) | 保留。只使用既有受信身份，隔离库专用合成夹具遵守形状与绑定，禁止把测试身份登记、凭据初始化或停发流程推广到已有客户。不得修改通用停用、撤销、轮换和紧急入口的既有语义。 |
+| Trace 专属能力、本地迁移和接入验证 | 本提案承担。来源实际访问权仍由来源决定。受控验证[计划及运行手册](../plans/AUTH_WORKFLOW_TRACE_ACCESS_V1.isolated.md)仅约束执行，不代替产品权威。 |
+
+本范围不改变任何 accepted 决定，无需整份继任。若要求在既有双协议制品新增生产面、绕过 V2 九门、使旧签发断言瞬时无效，必须先由架构所有者整份继任 V2。若要改变专属 Inquiry 的持有者、回执、通道或撤权语义，或把已有停用、轮换改为依赖 Trace 可用性，须先分别整份继任相应权威。本提案均不选择这些路径。
 
 ## 4. Current State
 
@@ -57,6 +68,9 @@ owners:
 | OBS-AWTA-001 | `contract-bundles/minimal-auth-v1` Git tree `acf1de872b0a5d77f874b6bec45dba7b038331c6`。manifest 与 registry 均为 1.17.0。机器 TTL 600 秒，容差 60 秒。`src/lib/oauth/v1/contract.ts:102–122` 精确限制版本与行摘要，其他版本含 Owner Inquiry 即拒绝。`scripts/owner-inquiry-v1.ts:51–52` 也固定版本和运行摘要。 |
 | OBS-AWTA-002 | `src/lib/oauth/v1/direct.ts:79–139` 检查注册、主体、客户、口令和授权子集。`signer.ts:110–147` 签发时写入身份和 scope，未写 grant 版本。`exchange.ts:190–240` 分开处理委托目标与受信代理的输入 audience。 |
 | OBS-AWTA-003 | `prisma/schema.prisma:281–292,492–510` 定义按客户与 audience 唯一的 MachineAccessGrant 及 GrantChangeAudit。`src/lib/oauth/v1/execution-history-grant.ts:43–156` 有自读供应路径和受控迁移先例。V1 claims §9–10 的离线验证规则保留签发时断言。 |
+| OBS-AWTA-004 | `661b121a1ca7c43166c58ab7e806912a28b4255b` 的 1.16.0 与 `3dc98f0^` 的 bundle tree 均为 `acf59593a12a23e92270e2e48cc906d40a1253fb`。按 `scripts/prepare-minimal-auth-v1.mjs` 的逐文件及 JSON 算法在内存重算，B 的 17 项前 16 项与 1.16.0 一致。见手册坐标表。 |
+| OBS-AWTA-005 | B 的 V2 §3.5 指定路径 `docs/contracts/minimal-auth-v2/activation/MINIMAL_AUTH_FOUNDATION_V2_ACTIVATION_V1.json` 无 Git 对象。B 的 manifest 为 production not_ready。`src/config/env.ts:14–29` 默认 v0 且有数据库默认值。`src/routes/oauth.ts:153–157` 按模式分派。未查生产配置，未证明现网版本。 |
+| OBS-AWTA-006 | B 的 `src/lib/oauth/v1/owner-inquiry.ts:173–181` 核对确认回执中的运行摘要。`grant-migration.ts:85–144` 通用回填对 Inquiry 设例外，其他注册项可被旧资源路径枚举。`prisma/migrations/20261219000100_*/migration.sql` 依赖已有工作流行，`20261219000200_*` 单独修复旧行版本。`tests/oauth/mcp-conversation-audience-v1.test.ts:133–160` 以临时 PostgreSQL 加 Prisma 建模做隔离验证。`tests/oauth/owner-inquiry-v1.test.ts:70–86` 从 users 前驱直接重放实际 SQL，能保留本用例需要的审计约束。 |
 
 ## 6. Claims and assumptions
 
@@ -65,11 +79,13 @@ owners:
 | CLM-AWTA-001 | SUPPORTED · 可以复用 direct profile。新 audience 仍需单独走精确版本审查，旧自动供应不可沿用。依据 EVD-AWTA-001。 |
 | CLM-AWTA-002 | SUPPORTED · grant 删除只阻断后续授权签发。单凭离线 JWT 无法知道签发后的变更。依据 EVD-AWTA-002。 |
 | CLM-AWTA-003 | OPEN_ASSUMPTION · 所有影响 Trace 的权限变更与披露路径均可接入同一撤权顺序。缺失联合故障证据，旁路或不可用的来源足以推翻，不能据此开放。 |
+| CLM-AWTA-004 | SUPPORTED · 可独立验证 1.16、1.17 与新候选的注册和行为兼容，必须额外隔离旧回填、固定旧回执及空库引导。无权推断新版本可在生产增量上线。依据 EVD-AWTA-003。 |
 
 ## 7. Evidence relations
 
 - EVD-AWTA-001 · B 的 OBS-AWTA-001、002、003 支持 CLM-AWTA-001，限于接口、注册和存储结构，不证明新版本已冻结。
 - EVD-AWTA-002 · B 的 OBS-AWTA-002、003 与 V1 claims 离线规则支持 CLM-AWTA-002。它们无法证明 CLM-AWTA-003，后者由 ACC-AWTA-005 至 007 在跨仓隔离环境检验。未发现相反的本仓权威。
+- EVD-AWTA-003 · OBS-AWTA-004 至 006 和 B 的 V2 CTR-MAFV2-003、011 支持 CLM-AWTA-004。仅支持历史字节一致与隔离设计的可行性。实测兼容、撤权和签发仍须 ACC-AWTA-008、009 独立证明。
 
 ## 8. Decisions
 
@@ -79,6 +95,7 @@ owners:
 |---|---|---|
 | DEC-AWTA-001 | 使用独立 audience、精确机器主体和无继承的 scope 集合，避免扩大已有调用者权利。 | CTR-AWTA-001 至 003 |
 | DEC-AWTA-002 | 以受审计的单客户迁移管理 grant，以独立的 Core 出口控制当前披露。旧票有效期与业务停发可分别验证。 | CTR-AWTA-004 至 007 |
+| DEC-AWTA-003 | 先冻结增量，再以同一 Auth V1 发行逻辑、真实数据库和合成主体执行隔离联验。生产制品及旧身份原位保留。 | CTR-AWTA-008、009 |
 
 ## 9. Contracts
 
@@ -102,7 +119,7 @@ owners:
 }
 ```
 
-同步 manifest、registry、metadata、fixtures、schema 校验、`validate.mjs`、候选快照和 `scripts/prepare-minimal-auth-v1.mjs` 生成链。按既有流程先审精确 source commit 再冻结，保留 production 与 consumer 门。运行时只新增独立 1.18.0 分支，核对冻结、来源、manifest、registry、全量行摘要及生成摘要。不放宽 1.17.0 和更早版本校验，旧版本注入 Trace 必拒。同步 `tests/helpers/load-candidate-snapshot.ts` 与 `tests/oauth/` 固定版本回归。专属 Owner Inquiry 脚本保持原版限定，其既有撤权能力若无法保留，阻止升级。生产签发还需 V1 生效、数据库同项逐字段一致及显式 grant，候选快照只供隔离验证。
+同步 manifest、registry、metadata、fixtures、schema 校验、`validate.mjs`、候选快照和 `scripts/prepare-minimal-auth-v1.mjs` 生成链。按既有流程先审精确 source commit 再冻结，保留 production 与 consumer 门。运行时只新增独立 1.18.0 分支，核对冻结、来源、manifest、registry、全量行摘要及生成摘要。不放宽 1.17.0 和更早版本校验，旧版本注入 Trace 必拒。同步 `tests/helpers/load-candidate-snapshot.ts` 与 `tests/oauth/` 固定版本回归。专属 Owner Inquiry 脚本保持原版限定，其既有撤权能力若无法保留，阻止升级。生产签发还须另有发布、接入与实际授权权威。本提案只允许按 CTR-AWTA-009 在隔离验证中开通。未冻结候选只可进入独立的测试生成目录。
 
 ### CTR-AWTA-002 · 签发与受信凭据
 
@@ -111,6 +128,8 @@ owners:
 1. 必须为活跃 MachineClient 和活跃绑定主体，凭据正确，grant 同 audience、非空、无重复、均已注册且版本有效。请求以单个 ASCII 空格分隔，允许请求乱序，每项精确属于 grant。拒绝通配、大小写替代、重复、混域、空项及静默缩权。沿用 V1 错误，错误客户为 `invalid_client`，不支持的目标为 `invalid_target`，缺 grant 或越权为 `invalid_scope`，库表与快照冲突或坏 grant 为 `temporarily_unavailable`。畸形请求按现有解析规则拒绝，均不签票。
 2. 成功仅返回 `access_token`、`token_type=Bearer`、`expires_in`、`scope`，保留 no-store、no-cache。scope 恰为请求集的无符号 ASCII 升序字符串。按 V1 RS256 验签，可信 JWKS、精确 `iss=auth-service`、单字符串 `aud=workflow-trace`、`version=v1`、`type=token_use=access`、主体 UUID `sub`、公开 `client_id`、唯一 `jti` 和 `nbf=iat<exp`，最长 600 秒。`principal_type=agent` 必有绑定的 `agent_id`，`service` 必须省略。拒绝人类 token、角色、act、azp、旧版、刷新、未知密钥或无效时间。禁止把此资源用作 OBO 目标，禁止列入任一代理接受的输入，存在错误代理配置也必须阻断交换。
 3. Auth 不接收业务参数。JWT 不添加租户、实例、用途、来源、交付 ID 或撤权版本。Core 本地按 V1 校验票及绑定身份，不回查 Auth 当前 grant。验证器保留既有时钟容差，受管出口的许可不得延至 JWT 的 exp 之后。长读取可由 Broker 重新取得同身份、同能力的票并重验全部政策。失败即停发，不续用过期许可或替换成权限更宽的身份。仅 JWT 轮换且其余授权完全相同时，允许在原快照、原授权代和原交付内继续，重签本身不延长业务许可。
+
+4. Trace 专属路由必须在通用解析器丢弃未知字段之前拒绝多余字段、重复认证或内容类型、query、含糊编码及代理伪造。仅服务端在启动时绑定的受信隔离通道可以进入本次验证，默认普通监听器、v0、v1_shadow、旧 TLS 和任何未知通道均拒绝 Trace 签发。不得给旧客户增加请求限制。
 
 ### CTR-AWTA-003 · 消费者权限交集
 
@@ -155,9 +174,38 @@ V1 允许已签 JWT 在有效期内离线验证。要求即时停止的是**新�
 
 关闭确认必须持续有效直到独立批准的重开。仅靠后台通知、短 TTL、普通分布式锁过期或“先检查后发送”均不满足。若通用停用、轮换、紧急处置、数据库恢复或某来源可绕过关闭，**禁止接入该域**。紧急停用本身不得因 Trace 受阻，须同步隔离受影响出口并按安全事故处置。不能承诺 Auth 离线 JWT 本身瞬时作废。
 
+#### WTI/1 的离线停发凭证
+
+以下为配对 Core `docs/contracts/workflow-trace-v1/WIRE.md` 的唯一 Auth 扩展。只用于离线迁移，OAuth 路由不接收此对象。联验前由安装方固定配对提交、协议字节摘要、独立控制面的签名角色与公钥清册。封闭记录如下。
+
+```text
+Signed = {kind,signerKeyId,body,signature}
+FENCE.body = {wireProfile,changeId,tenantId,environmentId,audience,clientId,operation,
+              planDigest,beforeDigest,afterDigest,closedEpoch,closureDigest,issuedAt,expiresAt}
+```
+
+- kind 固定为 `FENCE`，wireProfile 为 `WTI/1`。签名按附录为专属 Ed25519 对 `JCS({kind,signerKeyId,body})` 的签名，使用无填充 base64url。H 对 JCS UTF-8 字节计算 SHA-256 小写十六进制。拒绝非规范编码、重复或多余键、错角色、未知键、过期或撤销。JWT 的 RS256 信任链不能签此凭证。
+- changeId 为本次 migration_id，closedEpoch 为独立控制面已持久化、不可复用的停发代次，均用小写 UUID。部署域为 tenantId、environmentId。audience 固定 `workflow-trace`。operation 取 REGISTER、CREATE、REPLACE 或 REVOKE。仅全域注册 REGISTER 的 clientId 为 JSON null，其他取公开客户 ID。只准与一个部署域唯一绑定的专项客户。范围不明或跨域共用时扩大停发并拒绝本迁移，不能以局部凭证代替全域关闭。
+- planDigest 为 H(独立批准的不可变迁移计划)，含构建、库指纹、目标绑定、变更与审批、审计前态及窗口，排除 FENCE、签名和可变结果。beforeDigest、afterDigest 分别对计划中精确前后投影取 H。注册投影为注册行的稳定字段，grant 投影为 `{machineClientId,audienceId,scopes,version}`，库内 UUID 和 ASCII 升序 scopes，version 为表内正整数。缺行使用 H(null)。closureDigest 为 H(可信控制面持久关闭记录)，其原件必须能独立复核关闭范围、停发代、进程清册、排空和旧主隔离事实，签名不能代替持续关闭检查。
+- issuedAt、expiresAt 是无前导零的十进制 Unix 毫秒字符串，签发在关闭确认后，适用窗口左闭右开且不得超出批准窗口。仅提交时有效且实际关闭未解除才可变更。控制面在迁移结束和独立核对前不得重开。凭证过期不会自动重开。已提交的相同指令只读复核原回执，不能二次使用该凭证、跳过关闭或重获授权。
+
 ### CTR-AWTA-007 · 失败与恢复
 
 任何必需依赖缺失、授权不可判定、受控读取器失联、审计不可用或验证超时即停止相关披露，不改用高权服务、旧快照或本地日志。重启、旧副本接管及备份恢复默认关闭，先恢复不可回退的停发与删除记录，再回放迁移审计、比较授权及来源当前状态，最后走 CTR-AWTA-006 重开。未证明一致则持续关闭。Auth 回退只可通过新前向迁移收窄或撤销，禁止重放旧配置放大权限。
+
+### CTR-AWTA-008 · 1.16 和 1.17 相容性
+
+1. 1.18 精确保留 1.16 的全部 16 项以及 1.17 单独追加的第 17 项。每版独立固定源、加载摘要和验证证据。禁用版本回退、动态替换旧受信摘要和按请求选版本。保留旧明示服务主体签发能力及 `svc-workflow` 数据库行 `version=1`。此值是表内模式版本，不能随 bundle 递增。冻结流程与产品激活分离。
+2. 仅新增专用、固定提交的离线注册迁移。只创建缺失且无残留关联的 Trace 注册行，精确一致为只读重放，其他状态冲突。核验原有行和 grant 前后投影不变，同事务留下可核对的注册审计。不得经通用 backfill、legacy arrays、fleet 或创建客户隐式恢复注册或授予 Trace。回填见旧数组携带 Trace 必报冲突，独立 V1 grant 不得反向填入旧数组或被覆盖。缺注册时新资源关闭，旧资源按原合同运行。
+3. 旧 Inquiry 的回执和专属脚本继续绑定原 1.17 构建。1.18 必须拒绝用旧回执冒充本版供给。任何更换共享版本之前，先证明无未了窗口，或由原授权方在原构建完成既有处置及独立核对。不得让升级打断已有可用窗口，也不得为通过校验改写回执。1.16 没有该项时禁止从 1.17 文件推断实际登记。
+4. 首次迁移从默认持久关闭的隔离域开始。专用迁移的授权、停发和审计按 CTR-AWTA-004、006 执行。已有通用授权入口无联锁时保持受保护域关闭，仍允许原紧急处置。不得要求通用路径依赖 Trace 才能安全停用。未知提交只查原指令，禁止重建更高权的旧授权。
+
+### CTR-AWTA-009 · 真实 Auth 的隔离联验边界
+
+1. 允许开发仅供非生产测试的 Auth 独立进程，固定 V1、单一受信 TLS 入口，使用本仓真实 OAuth direct 处理器、签发、JWKS、Prisma 和独立临时 PostgreSQL。只开放该用例所需的 direct `POST /oauth/token` 与 `GET /.well-known/jwks.json`。禁止 mock 凭据校验、预签票、模拟 issuer、另造身份映射、通用鉴权旁路、请求切换协议或加载未冻结的运行快照。不得安装到共享服务。隔离环境只用本次临时密钥与信任域，不能接受生产密钥或被生产信任。
+2. 真实服务测试只能在独占、无业务数据的临时库上，以测试专用、不可用于生产库的引导流程建立合成 Principal、客户和初始凭据。按原规则校验 AGENT 规范身份与 Core Definition，SERVICE 无 agent_id。每个用途独立客户、独立凭据、空 legacy 数组、无代理或委托。首次交付只给对应受信进程一次，保管不明则不启用。任何复用、跨用途或非合成对象均拒绝。凭据不入 Git、参数、日志、对话或联验报告。
+3. 同一个真实调用者的 Trace 与 Svc 来源读取可使用分别获准的两个客户。前者只为 `workflow-trace` 申请所选视图集合，后者只为 `svc-workflow` 申请 `workflow.read`，显式核对同一主体和两个用途绑定。创建、办理和派发夹具另外按 Svc 已批准操作使用独立身份或客户和最小权限，禁止借读票办理或授予 Trace 客户业务权限。注册和 grant 必须通过对应迁移与审计，禁止绕过本提案工具直接插入 Trace grant。
+4. 必须证明每一跳使用真实 TLS、真实 Auth 签发、来源鉴权和实际读取器。每个签发者、在途请求和实际披露入口可独立计数并被测试协调者隔离。关闸凭证须由可信控制面在实际关闭后出具，不接受调用方布尔声明。正例、注入故障、关闭清理和复验均须绑定真实进程、环境和精确版本。无法证明隔离则中止。不得将联验成功等同于生产部署或共享迁移成功。
 
 ## 10. Acceptance
 
@@ -170,8 +218,10 @@ V1 允许已签 JWT 在有效期内离线验证。要求即时停止的是**新�
 | ACC-AWTA-003 / CTR-AWTA-003 | E2 单实例正例逐视图比较。FULL 四项逐一移除，加入第五项受管导出。测试旧 audit、仅 session.full、共享 main、不同用户复用同一服务、仅隐藏来源不同的成对样本 | 权限矩阵、受控接收记录、对外响应和日志差异 | 获准读者验齐必需字节，未授权者无相应内容及隐藏差异，无 export 时只在读取器内核验 | 缺项成功、跨用户泄漏、伪完整或静默降级 |
 | ACC-AWTA-004 / CTR-AWTA-004 | E1 覆盖建立、扩缩、最后撤销、停用后撤销、空操作、并发改写、删后重建、断连重试及审计故障 | 合成前后行、迁移指令摘要及变更审计逐项对应 | 精确迁移最多生效一次，合法空操作可核，冲突与审计失败整体回滚 | 版本重复导致旧指令生效、换参数重放、无审计写入或默认 grant |
 | ACC-AWTA-005 / CTR-AWTA-005 | E2 长读取跨 token 续签、同片重取、错根版本、目的、接收端、重复 releaseId、来源拒绝和仅持上报权 | 独立接收字节计数、绑定字段与逐步许可轨迹 | 一包同 deliveryId，每次放行不同 releaseId，错误绑定无放行 | 使用旧许可、跨源借权、仅凭页尾或回显摘要签收 |
-| ACC-AWTA-006 / CTR-AWTA-006 | E2 在授权后发送前、页间、缓存命中、导出与签收前暂停，分别并发撤 grant、撤来源和停用主体。加入迟到签发、旧 JWT、相同权限重授与时钟前后界 | 独立记录的出口移交顺序、停发确认、迁移提交、最后旧票时间上界和重开记录 | 关闭点后旧代零释放，不等 JWT 到期才停发，边界未过不重开，旧票换不到新许可 | 任一旧缓冲送达、先改 grant 后关闭、复用授权代、拿旧票签收或绕过停发 |
+| ACC-AWTA-006 / CTR-AWTA-006 | E2 在授权后发送前、页间、缓存命中、导出与签收前暂停，分别并发撤 grant、撤来源和停用主体。替换 FENCE 的签发角色、计划、关闭代或域，重放旧凭证。加入迟到签发、旧 JWT、相同权限重授与时钟前后界 | 独立记录的出口移交顺序、停发确认、迁移提交、最后旧票时间上界和重开记录 | 关闭点后旧代零释放，不等 JWT 到期才停发，边界未过不重开，旧票换不到新许可 | 接受错配凭证、任一旧缓冲送达、先改 grant 后关闭、复用授权代、拿旧票签收或绕过停发 |
 | ACC-AWTA-007 / CTR-AWTA-007 | E2 注入来源分区、审计中断、控制面失联、主从切换、回放旧备份以及未确认提交 | 故障时间线、持久停发与删除记录、恢复后首个许可和无泄漏扫描 | 默认关闭，仅在重建当前权利和停发事实后恢复 | 自动开放、旧备份复活许可、向高权身份回退或未知结果记为成功 |
+| ACC-AWTA-008 / CTR-AWTA-008 | E1 对比三版注册和相同的旧正反例，覆盖旧版建行与修复、回填、专属回执、未知提交和升级中止 | 三版源及摘要、两条迁移前后投影、旧构建撤权和错误拒绝记录 | 原 16 项与第 17 项各守原义，Trace 新行零默认 grant，旧回执不可跨版 | 旧服务签发退化、回填提权、改旧摘要、打断旧窗口或放任错版 |
+| ACC-AWTA-009 / CTR-AWTA-009 | E2 按隔离手册启动真服务，跨客户交换凭据及授权，模拟错误库、错信任、未注册通道、停发和失联 | 受信签发与 JWKS、数据库和受控接收端独立观察、零泄漏与清理回执 | 同主体分用途可完成真实闭环，负例无越权，普通入口禁发 Trace | 假签、跳过原始校验、非隔离写入、共享监听或信任、生产凭据使用 |
 
 ## 11. Alternatives and disposition
 
@@ -186,6 +236,13 @@ V1 允许已签 JWT 在有效期内离线验证。要求即时停止的是**新�
 1. 先固定四仓及 Broker 对接版本，联合审查后分别接受。实现时先通过隔离 bundle 与旧客户端回归，再验证零默认 grant 的迁移。未通过 E2 不准接入真实来源。
 2. 真实部署、环境、具名账户与具体授权、保管和撤销演练均需另行批准。先验证可关闭全部路径，后按单客户最小集合开通。所有历史、自读、委托和专属 Inquiry 行为保持原样。
 3. 紧急先隔离出口。按 CTR-AWTA-006 撤权并核对旧票界限，保留审计与停发证据。兼容回退必须先核实旧代码拒绝新 audience，且原有撤权工具仍可用。无法保证就保持关闭并前向修复。
+
+| 阶段 | 本提案能证明或允许的上限 |
+|---|---|
+| Source readiness | 独立接受并进入主线后，开发和审查精确 1.18 增量源码、候选、冻结及迁移工具。冻结不改变运行实例。 |
+| 隔离实栈 | 另有受控执行依据时运行合成数据的真实进程 E1/E2。不得将此专用进程称为已验证整个生产 Cut Artifact。 |
+| 隔离生产 canary | 禁止。即使只在回环监听、只读或单个客户，触及生产信任、身份或数据仍属生产。需先满足 V2 相应生效及独立生产发行、保管、控制与具名授权条件。 |
+| 共享生产升级 | 禁止。另由相应权威按 V2 CTR-MAFV2-011 的原顺序完成迁移、切换、九门与独立 Activation Record。不得把本次隔离运行作为生产切换、开通 Trace 或修改授权的依据。 |
 
 ## 13. Open questions
 
