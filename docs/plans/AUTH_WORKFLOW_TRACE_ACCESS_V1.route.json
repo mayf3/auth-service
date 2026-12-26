@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "task_id": "AUTH_WORKFLOW_TRACE_ACCESS_V1",
+  "target_repository": "mayf3/auth-service",
+  "goal": "补齐既有 Workflow Trace 提案的版本兼容、停发与隔离真实进程验证决定。",
+  "current_gap": "旧提案尚未冻结 1.16 至 1.18 处置、FENCE 和隔离签发前提。",
+  "done_when": "本地候选、执行计划与控制边界通过静态核对，交给独立评审。",
+  "route_stage": "AUTHORITY_AUTHORING",
+  "authority_accepted_in_base": "NO",
+  "owner_decision_required": false,
+  "authority": {
+    "declared_action": "AMEND",
+    "ownership_known": true,
+    "accepted_owner_exists": false,
+    "accepted_meaning_changed": false,
+    "accepted_strict_addition": false,
+    "proposed_target_named": true,
+    "proposal_scope_changed": false,
+    "proposal_ownership_changed": false,
+    "proposal_decision_identity_changed": false,
+    "implementation_authority": "none",
+    "atomic_spec_implementation_permitted": false,
+    "parent": "MINIMAL_AUTH_FOUNDATION_V2",
+    "retained": "保留 V2 生产九门、历史版本、旧询问与轮换语义。"
+  },
+  "plan": {
+    "complexity": "COMPLEX",
+    "level": "EXEC_PLAN"
+  },
+  "assurance": {
+    "failure_consequence": "HIGH_RISK",
+    "level": "CONTROLLED",
+    "controlled_runbook_present": false
+  },
+  "execution_mandate": {
+    "status": "VALID",
+    "attributable": true,
+    "target_bound": true,
+    "actor_bound": true,
+    "environment_bound": true,
+    "scope_bound": true,
+    "allowed_effects_bound": true,
+    "forbidden_effects_bound": true,
+    "exact_operation_bound": true,
+    "done_when_bound": true,
+    "abort_conditions_bound": true,
+    "secret_handling_bound": true,
+    "receipt_bound": true,
+    "attempt_bounds_bound": true,
+    "self_issued": false,
+    "reference": "2026-12-26 用户委托协调者安排 Auth 作者在 docs/workflow-trace-auth-v1 修订一次本地文档候选。只限提案、计划和路由记录，交付本地 SHA 与静态检查结果。越界即停。不得接受、推送、实施、读取秘密、修改数据库或运行态。"
+  },
+  "write_surface": {
+    "mutation_planned": true,
+    "isolated": true
+  },
+  "spec_gap_dependency": "LOAD_BEARING",
+  "evidence": {
+    "load_bearing_required": true,
+    "reviewability": "PASS",
+    "fabrication_observed": false,
+    "failure_class": "NONE",
+    "scope": "EVD-AWTA-001 至 003，Git 对象与历史运行摘要重算。无生产观察。"
+  },
+  "live_authority_gap": {
+    "state": "NONE",
+    "expansion_frozen": false,
+    "auto_delete": false,
+    "permanent_grandfather": false,
+    "owner_disposition_present": false,
+    "scope": "No live inspection performed."
+  },
+  "emergency": {
+    "state": "NONE",
+    "action_kind": "NONE",
+    "owner_authorized": false,
+    "incident_reference_present": false,
+    "durable_new_behavior": false,
+    "normal_authority_reconciliation_required": false
+  },
+  "review": {
+    "review_target_head": "4c2370d11b3fe8b893d997b7c3c6a2578d206884",
+    "base_head": "a6d09ab5f2736262adbb74d4c92bb10affbbc9bb",
+    "current_base_head": "a6d09ab5f2736262adbb74d4c92bb10affbbc9bb",
+    "base_evidence": "2026-12-26 UTC 执行 git rev-parse HEAD github/main 所得本地预检坐标。修订成稿后按新提交独立评审。",
+    "target_head_changed": false,
+    "relevant_base_impact": false,
+    "full_rereview_required": false
+  },
+  "readiness": {
+    "implementation_allowed": "NO",
+    "merge_ready": "NO",
+    "operation_allowed": "NO"
+  },
+  "stop": {
+    "done_when_met": false,
+    "expansion_triggered": false,
+    "next_action": "RE_PREFLIGHT",
+    "boundary": "预检记录，尚未形成生效 authority。接受、实施及真实运行须独立路由。"
+  },
+  "findings": []
+}
