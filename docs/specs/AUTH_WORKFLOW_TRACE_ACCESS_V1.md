@@ -1,6 +1,12 @@
 ---
 spec_id: AUTH_WORKFLOW_TRACE_ACCESS_V1
-status: proposed
+status: accepted
+accepted_by: "Codex Root as expressly delegated maintainer for Workflow Trace"
+accepted_at: "2026-12-26T01:57:20.327128+00:00"
+accepted_proposal_head: 5b520fcfe633e750aca73d69e9597656eb51e726
+independent_review_sha256: 73c92d9e47e6860e1e1a01c4dee519216616df8296773a81f10827893a351f4b
+acceptance_base: a6d09ab5f2736262adbb74d4c92bb10affbbc9bb
+acceptance_scope: "Effective upon merger to main. Only contracts within this document's authority. No production apply, new live grants or private-history access."
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts
@@ -29,7 +35,7 @@ owners:
 
 让已获准的 Debug、治理、优化工作流只提供一个实例 ID 就能由受信读取器取得与用途相符的 Trace。Auth 只回答哪个机器主体取得了哪组能力。Core 必须能在实际交付处停止披露，即使该机器手上仍有未过期的 JWT。
 
-**提案，尚无实施或生产操作权限。** 本文不注册 audience、不签发凭据、不变更 grant。所有验收均为未来要求。
+**获委托采纳，合入主线后仅按本契约实施。无生产操作权限。** 本文不注册 audience、不签发凭据、不变更 grant。所有验收均为未来要求。
 
 ## 2. Scope and non-goals
 
