@@ -15,7 +15,7 @@ const full = ['trace.causal.read', 'trace.inspect', 'trace.payload.read', 'trace
 type Grant = [string, string[]];
 type Identity = { clientId: string; secret: string; principalId: string; agentId?: string };
 export type Subjects = Record<string, Identity>;
-const fixtures: [string, string, Grant[]][] = [
+const standardFixtures: [string, string, Grant[]][] = [
   ['reader', 'a', [[trace, full]]],
   ['source', 'a', [[workflow, read]]],
   ['creator', 'b', [[workflow, execute]]],
@@ -86,7 +86,9 @@ export async function auditMigration(lab: Lab, env: Deployment, plan: TracePlan,
   return receipt;
 }
 
-export async function provision(lab: Lab, env: Deployment, isSealed: () => boolean) {
+export async function provision(lab: Lab, env: Deployment, isSealed: () => boolean, resolver = false) {
+  const fixtures = [...standardFixtures];
+  if (resolver) fixtures.push(['resolver', 'd', [['agent-principal-resolution', ['auth.agent.resolve']]]]);
   const registry = getV1AudienceDefinitions();
   const ids = new Map<string, string>();
   const credentials: Subjects = {};
@@ -97,7 +99,8 @@ export async function provision(lab: Lab, env: Deployment, isSealed: () => boole
     requireTrace(isSealed() && await lab.identity(tx, 'wti_writer') === env.database
       && await tx.machineClient.count() === 0 && await tx.authAudience.count() === 0);
     for (const row of registry) {
-      if (![workflow, 'svc-forum', 'identity-directory', 'agent-directory'].includes(row.audienceId)) continue;
+      if (![workflow, 'svc-forum', 'identity-directory', 'agent-directory'].includes(row.audienceId)
+        && !(resolver && row.audienceId === 'agent-principal-resolution')) continue;
       await tx.authAudience.create({ data: { ...row, registeredScopes: [...row.registeredScopes],
         acceptedPrincipalTypes: [...row.acceptedPrincipalTypes], version: 1 } });
       await tx.authSecurityAudit.create({ data: { eventType: 'isolated.test.registry', result: 'success',
@@ -155,6 +158,16 @@ export async function provision(lab: Lab, env: Deployment, isSealed: () => boole
       && client.accessGrants.length === grants.length && grants.every(([audience, scopes]) =>
         client.accessGrants.some(g => g.audienceId === audience && g.version === 1
           && canonical(g.scopes) === canonical(scopes))));
+    if (name === 'resolver') {
+      const audits = await lab.verifier.grantChangeAudit.findMany({
+        where: { clientId: client.clientId }, select: { sourceGitCommit: true, afterValue: true },
+      });
+      requireTrace(audits.length === 1 && audits[0].sourceGitCommit === env.source
+        && canonical(audits[0].afterValue) === canonical({
+          machineClientId: client.id, audienceId: 'agent-principal-resolution',
+          scopes: ['auth.agent.resolve'], version: 1,
+        }));
+    }
   }
   return credentials;
 }

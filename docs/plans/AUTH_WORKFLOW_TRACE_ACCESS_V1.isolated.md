@@ -109,3 +109,16 @@ npm run test:contract-v1
 在发片之前暂停出口并撤销 A.trace。拒绝未交付缓冲、重取和最终签收。取得真实关闭确认后，隔离旧签发者和在途签发，再执行专用前向撤权。核对原 grant 消失、其他客户不变、直接取新票拒绝。仅在受控重开用例中证明旧票隔离和新授权代，不以缩短测试 TTL 代替真实截止。若失败或状态未知，保持出口关闭，核对原回执。仅停止本次确证拥有的进程，关闭连接、撤销夹具授权、清除私有目录和临时库。遇目标不明时隔离，不执行猜测性清理。
 
 独立验证者记录 mandate ID、runbook ID、执行者、四仓 SHA、环境与构建、起止时间、尝试、前后状态引用、差异、停止或补偿、无敏感信息检查、进程与临时数据清理结果。证据与实际版本不符、未知结果、清理不明或任一反例失败均不得宣布联验通过。所有检查完成即结束，禁止自动进入生产。
+
+## 仅供隔离实栈的精确受派人解析
+
+本节是对实施基线 `852b7c360f8caf506cf5168899023289d5db1c03` 的非规范测试补充。仅适用于 Root 受托组织的本轮合成 WEC 派发联验。执行依据为 [CTR-AWTA-009](../specs/AUTH_WORKFLOW_TRACE_ACCESS_V1.md#ctr-awta-009--真实-auth-的隔离联验边界) 和 [EAPR V2](../specs/AUTH_SERVICE_EXACT_AGENT_PRINCIPAL_RESOLUTION_V2.md) 的 ACC-EAPR-001 至 004 隔离签发和关系夹具。现有 [1.18 正例](../../contract-bundles/minimal-auth-v1/fixtures/positive-token-fixtures.json) 已覆盖该独立 audience 的合成机器身份。不得将本次临时数据用于正式 Grant 供应或恢复。CTR-EAPR-005 仅允许既有受控 HR 客户的正式元组，CTR-EAPR-007 的生产门槛保持不变。
+
+| 一次性保管字段 | 合成主体 | 注册 audience | 精确 scope | 唯一用途 |
+|---|---|---|---|---|
+| `clients.admission` | 独立 SERVICE | identity-directory 和 agent-directory 分别请票 | 分别为 `auth.directory.read` 和 `agent.directory.read` | Svc 在指派前核验身份和定义 |
+| `clients.resolver` | 与 D.dispatch 共用合成 AGENT，另建独立客户和凭据 | agent-principal-resolution | `auth.agent.resolve` | WEC 受信父进程精确解析受派人 |
+
+1. 在本次单次 `start` 省略 `resolver` 时仍为十客户模式，精确路由和该 audience 均关闭。仅在派发联验加入 `"resolver":true`。受控引导针对尚未监听的空库创建第十一项，仅持本用途测试授权。核对独立回读、空 legacy 数组和初始变更审计。任何绑定或库归属不明时停止。
+2. 通过原 fd 3 一次性交付，客户值为 `{agentId,principalId,clientId,secret}`。解析客户只交 WEC 受信父进程，禁止转交 Svc、工具、子进程模型或读取器。通过 `origin` 原有 direct 接口请票。只读目录进程只持公钥，使用 `directoryOrigin` 和该次 CA，经 TLS 调用 `GET /api/v1/agent-principals/{principalId}/agent`，成功只返回 `{principalId,agentId}`。仍由 Core 独立核验本轮 Definition 和实际可投递性。
+3. 每次对准干净提交执行一轮 `node --import tsx --test tests/isolated/trace-control.test.ts`，检查双受派人、失败类型、授权隔离、停发、清理与无泄漏。遇未知提交、身份冲突、跨用途放行或不明清理立即停止，按上节保全最小证据。重新测试需独立新库和新信任，禁止重新使用本次材料。

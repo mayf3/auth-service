@@ -31,7 +31,7 @@ async function listen(server: https.Server) {
   return 'https://' + localhost + ':' + socket.port;
 }
 
-export async function startIssuer(test: Lab) {
+export async function startIssuer(test: Lab, resolver = false) {
   const { prisma } = await import('../../src/lib/prisma.js');
   await test.identity(prisma, 'wti_reader');
   const { initializeV1TokenIssuer } = await import('../../src/lib/oauth/v1/signer.js');
@@ -58,8 +58,10 @@ export async function startIssuer(test: Lab) {
   app.use('/.well-known', wellKnownRouter);
   app.use('/oauth', express.urlencoded({ extended: false, verify: verifyTraceForm,
     inflate: false, limit: '4kb', parameterLimit: 3 }), (req, res, next) => {
+    const resource = req.body?.resource;
     if (req.body?.grant_type !== 'client_credentials'
-      || !['workflow-trace', 'svc-workflow', 'svc-forum', 'identity-directory', 'agent-directory'].includes(req.body.resource)) {
+      || !(['workflow-trace', 'svc-workflow', 'svc-forum', 'identity-directory', 'agent-directory'].includes(resource)
+        || (resolver && resource === 'agent-principal-resolution'))) {
       return void res.status(400).json({ error: 'invalid_target' });
     }
     next();
@@ -85,7 +87,7 @@ export async function startIssuer(test: Lab) {
     close: async () => { await drain(); await prisma.$disconnect(); } };
 }
 
-export async function startDirectory(test: Lab, publicKey: string, kid: string) {
+export async function startDirectory(test: Lab, publicKey: string, kid: string, resolver = false) {
   const child = fork(path.resolve('tests/isolated/trace-directory.ts'), [], {
     env: { ...test.home, AUTH_CONTRACT_MODE: 'v1', NODE_ENV: 'test', JWT_ISSUER: 'auth-service',
       DATABASE_URL: test.readerUrl },
@@ -99,14 +101,14 @@ export async function startDirectory(test: Lab, publicKey: string, kid: string) 
     }
   };
   try {
-    child.send({ root: test.root, publicKey, kid });
+    child.send({ root: test.root, publicKey, kid, resolver });
     const [origin] = await Promise.race([once(child, 'message'), once(child, 'exit')]);
     requireTrace(typeof origin === 'string' && /^https:\/\/127\.0\.0\.1:\d+$/.test(origin));
     return { origin, close, pid: child.pid! };
   } catch (error) { await close(); throw error; }
 }
 
-export async function directory(root: string, publicKey: string, kid: string) {
+export async function directory(root: string, publicKey: string, kid: string, resolver = false) {
   requireTrace(process.connected && process.env.NODE_ENV === 'test' && process.env.HOME === root
     && root === fs.realpathSync(root) && path.basename(root).startsWith('auth-wti-')
     && new URL(process.env.DATABASE_URL!).searchParams.get('host') === root
@@ -121,11 +123,22 @@ export async function directory(root: string, publicKey: string, kid: string) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store').set('Pragma', 'no-cache');
+    const admitted = /^\/api\/v1\/directory\/principals\/[^/]+\/agent$/.test(req.path)
+      || (resolver && /^\/api\/v1\/agent-principals\/[^/]+\/agent$/.test(req.path));
     if (req.headers.host !== localhost + ':' + req.socket.localPort || req.method !== 'GET'
-      || !/^\/api\/v1\/directory\/principals\/[^/]+\/agent$/.test(req.path)) return void res.sendStatus(404);
+      || !admitted) return void res.sendStatus(404);
     next();
   });
   app.use('/api', createWorkflowAdmissionRouter({ authenticate: isolatedDirectoryVerifier(keys) }));
+  if (resolver) {
+    const { createAgentPrincipalRouter } = await import('../../src/routes/agent-principals.js');
+    const { isolatedAgentPrincipalVerifier } = await import('../../src/middleware/v1-agent-principal-auth.js');
+    const { resolveAgentPrincipalById } = await import('../../src/lib/oauth/v1/agent-principal-resolution.js');
+    app.use('/api', createAgentPrincipalRouter({
+      auth: isolatedAgentPrincipalVerifier(keys), resolve: resolveAgentPrincipalById,
+    }));
+  }
   const server = tls(root, 'directory', app);
   const origin = await listen(server);
   process.once('disconnect', () => {
