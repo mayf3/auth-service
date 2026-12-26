@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "design_id": "MINIMAL_AUTH_FOUNDATION_V1",
-  "contract_version": "1.17.0",
+  "contract_version": "1.18.0",
   "lifecycle": {
     "contract_bundle_freeze": {
       "status": "frozen",
       "frozen": true,
       "implementation_authorized": true,
-      "reviewed_source_git_commit": "3dc98f0ab8bafee6e6e32c6bb65ca8cb648eceee"
+      "reviewed_source_git_commit": "c4685f5975f1c61ea7b37940233ab320380a99d4"
     },
     "production_deployment": {
       "status": "not_ready",
@@ -35,7 +35,7 @@
   },
   "exact_issuer": "auth-service",
   "token_version": "v1",
-  "audience_registry_version": "1.17.0",
+  "audience_registry_version": "1.18.0",
   "signing": {
     "algorithm": "RS256",
     "jwks_path": "/.well-known/jwks.json",

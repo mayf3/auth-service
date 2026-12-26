@@ -119,7 +119,10 @@ export function signV1DirectMachineToken(
     || !audience.acceptedPrincipalTypes.includes(params.principalType)) {
     throw new Error('V1 signer received a principal profile not accepted by the audience.');
   }
-  assertCanonicalV1Scope(params.scope, audience.scopeNamespace);
+  const scopes = assertCanonicalV1Scope(params.scope, audience.scopeNamespace);
+  if (params.audience === 'workflow-trace' && scopes.some(s => !audience.registeredScopes.includes(s))) {
+    throw new Error('Trace scope is not registered.');
+  }
   if (params.principalType === 'agent' && !params.agentId) {
     throw new Error('V1 Agent token requires agent_id.');
   }
@@ -254,6 +257,16 @@ export function verifyV1DirectMachineToken(
   expectedAudience: string,
   now = Math.floor(Date.now() / 1000),
 ): V1DirectMachineTokenClaims {
+  return verifyDirectWithPublicKeys(token, expectedAudience, getWorkflowKeyring().verificationKeys, now);
+}
+
+// Allows a verification-only consumer to keep the issuer's private key out of its process.
+export function verifyDirectWithPublicKeys(
+  token: string,
+  expectedAudience: string,
+  keys: ReadonlyMap<string, { publicKey: import('node:crypto').KeyObject }>,
+  now = Math.floor(Date.now() / 1000),
+): V1DirectMachineTokenClaims {
   const settings = getV1ContractSettings();
   const audience = getV1AudienceDefinitions().find(
     (candidate) => candidate.audienceId === expectedAudience,
@@ -265,7 +278,7 @@ export function verifyV1DirectMachineToken(
   if (header.alg !== 'RS256' || typeof header.kid !== 'string') {
     throw new Error('V1 token requires alg=RS256 and kid.');
   }
-  const key = getWorkflowKeyring().verificationKeys.get(header.kid);
+  const key = keys.get(header.kid);
   if (!key) throw new Error('V1 token kid is not recognized.');
   const publicKey = key.publicKey.export({ format: 'pem', type: 'spki' });
   const claims = jwt.verify(token, publicKey, {
@@ -307,7 +320,11 @@ export function verifyV1DirectMachineToken(
     || claims.exp <= now - settings.clockSkewToleranceSeconds) {
     throw new Error('V1 Direct token has invalid time claims.');
   }
-  assertCanonicalV1Scope(claims.scope, audience.scopeNamespace);
+  const scopes = assertCanonicalV1Scope(claims.scope, audience.scopeNamespace);
+  if (expectedAudience === 'workflow-trace' && (claims.nbf !== claims.iat
+    || scopes.some(s => !audience.registeredScopes.includes(s)))) {
+    throw new Error('Trace profile mismatch.');
+  }
   return claims;
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,6 +37,20 @@ test('mixed source/runtime and a generic backfill cannot enroll this audience', 
 });
 
 test('dedicated migration, receipt, custody, real token route and revocation', { timeout: 180000 }, async (t) => {
+  // This operator is pinned to the exact old build. Run its complete ceremony
+  // there, then verify this build rejects it before opening any database.
+  const runtime = JSON.parse(fs.readFileSync('generated/minimal-auth-v1/runtime-contract.json', 'utf8'));
+  if (runtime.payload.contractVersion === '1.18.0') {
+    verifyRuntimeSnapshot(runtime);
+    const response = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/owner-inquiry-v1.ts', 'readback'], {
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: 'not-a-database' }, encoding: 'utf8',
+    });
+    assert.equal(response.status, 1);
+    assert.equal(response.stdout, '');
+    assert.deepEqual(JSON.parse(response.stderr), { status: 'stopped', reason: 'BUILD_REFUSED', retry: false });
+    return;
+  }
+  assert.equal(runtime.payload.contractVersion, '1.17.0');
   const dir = fs.realpathSync(fs.mkdtempSync('/tmp/auth-oi-'));
   const data = path.join(dir, 'pg');
   const portProbe = net.createServer().listen(0, '127.0.0.1');

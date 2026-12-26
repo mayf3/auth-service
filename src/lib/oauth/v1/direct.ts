@@ -1,3 +1,5 @@
+import { verifyTraceGrantReceipt } from './trace-migration.js';
+import { consumeTraceRequest, traceResource } from './trace-channel.js';
 import { resource as inquiryResource, verifyInquiryHolder, type Store } from './owner-inquiry.js';
 import { prisma } from '../../../lib/prisma.js';
 import { verifyClientSecret } from '../secret.js';
@@ -16,6 +18,7 @@ interface DirectPrincipal {
   principalType: 'agent' | 'service';
   agentId: string | null;
   ownerUserId: string | null;
+  identityLifecycle?: { state: string } | null;
   status: 'active' | 'disabled';
 }
 
@@ -34,6 +37,10 @@ interface DirectClient {
   status: 'active' | 'revoked';
   principal: DirectPrincipal;
   accessGrants: DirectGrant[];
+  updatedAt?: Date;
+  allowedScopes?: string[];
+  allowedResources?: string[];
+  trustedProxy?: unknown;
 }
 
 export interface V1DirectDatabase {
@@ -89,12 +96,14 @@ export async function authorizeV1DirectToken(
   if (!runtimeAudience || !runtimeAudience.machineAccessEnabled) {
     throw new V1OAuthError('invalid_target', 'audience_not_machine_enabled');
   }
+  const trace = params.resource === traceResource;
   const client = await database.machineClient.findUnique({
     where: { clientId: params.clientId },
     include: {
-      principal: true,
+      principal: trace ? { include: { identityLifecycle: true } } : true,
+      ...(trace ? { trustedProxy: true } : {}),
       accessGrants: {
-        where: { audienceId: params.resource },
+        ...(trace ? {} : { where: { audienceId: params.resource } }),
         include: { audience: true },
       },
     },
@@ -109,8 +118,15 @@ export async function authorizeV1DirectToken(
   if (!runtimeAudience.acceptedPrincipalTypes.includes(client.principal.principalType)) {
     throw new V1OAuthError('invalid_target', 'audience_profile_not_accepted');
   }
-  const grant = client.accessGrants[0];
+  const grant = trace ? client.accessGrants.find(g => g.audienceId === traceResource) : client.accessGrants[0];
   if (!grant) throw new V1OAuthError('invalid_scope', 'machine_grant_missing');
+  if (trace && (client.clientId !== params.clientId || client.principal.id !== client.machinePrincipalId
+    || client.trustedProxy !== null || client.allowedScopes?.length !== 0 || client.allowedResources?.length !== 0
+    || client.accessGrants.length !== 1 || grant.audience.audienceId !== traceResource
+    || (client.principal.principalType === 'agent' && client.principal.identityLifecycle?.state !== 'canonical')
+    || !client.updatedAt || !Number.isSafeInteger(grant.version))) {
+    throw new V1OAuthError('temporarily_unavailable', 'trace_binding_invalid');
+  }
   const mismatch = findV1AudienceMismatch(runtimeAudience, grant.audience);
   if (mismatch) {
     throw new V1OAuthError('temporarily_unavailable', `audience_registry_mismatch:${mismatch}`);
@@ -119,6 +135,14 @@ export async function authorizeV1DirectToken(
     || new Set(grant.scopes).size !== grant.scopes.length
     || grant.scopes.some((scope) => !runtimeAudience.registeredScopes.includes(scope))) {
     throw new V1OAuthError('temporarily_unavailable', 'machine_grant_state_invalid');
+  }
+  if (trace) {
+    try {
+      await verifyTraceGrantReceipt(database as unknown as typeof prisma,
+        { ...client, updatedAt: client.updatedAt! }, grant);
+    } catch {
+      throw new V1OAuthError('temporarily_unavailable', 'trace_audit_mismatch');
+    }
   }
   const requestedScopes = canonicalV1Scope(params.scope, runtimeAudience.scopeNamespace);
   const granted = new Set(grant.scopes);
@@ -149,7 +173,9 @@ export async function issueV1DirectToken(
   database: V1DirectDatabase = prisma as unknown as V1DirectDatabase,
 ): Promise<V1DirectTokenResult> {
   try {
+    const stillOpen = consumeTraceRequest(params);
     const authorized = await authorizeV1DirectToken(params, database);
+    stillOpen();
     const signed = signV1DirectMachineToken(authorized);
     auditLog({
       timestamp: new Date().toISOString(),

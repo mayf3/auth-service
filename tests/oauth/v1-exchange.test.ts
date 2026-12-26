@@ -120,7 +120,7 @@ function fixtureDatabase(options: {
       version: 1,
       acceptedAudiences: (options.acceptedAudiences ?? ['adc-v2']).map((audienceId) => ({
         audienceId,
-        audience: audienceId === 'adc-v2' ? source : target,
+        audience: audienceId === 'adc-v2' ? source : storedAudience(audienceId),
       })),
       delegationGrants: [{
         audienceId: target.audienceId,
@@ -272,4 +272,17 @@ test('V1 Exchange persists safe route-level rejection facts and fails closed', a
     (error: any) => error.message === 'server_error'
       && error.category === 'exchange_audit_persistence_failed',
   );
+});
+
+test('Trace is neither an OBO target nor a source, including a misconfigured accepted proxy audience', async () => {
+  const { database } = fixtureDatabase({ acceptedAudiences: ['workflow-trace'] });
+  const subjectToken = signV1DirectMachineToken({
+    principalId: originalPrincipalId, principalType: 'agent', agentId: 'agent-reviewer',
+    clientId: originalClientId, audience: 'workflow-trace', scope: 'trace.inspect',
+  }).token;
+  await assert.rejects(authorizeV1TokenExchange({ ...request(), subjectToken }, database),
+    { message: 'invalid_grant', category: 'source_audience_not_accepted' });
+  await assert.rejects(authorizeV1TokenExchange({
+    ...request(), audience: 'workflow-trace', scope: 'trace.inspect',
+  }, database), { message: 'invalid_target' });
 });

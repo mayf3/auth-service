@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { verifyV1DirectMachineToken } from '../lib/oauth/v1/signer.js';
+import { verifyV1DirectMachineToken, verifyDirectWithPublicKeys } from '../lib/oauth/v1/signer.js';
 
 export const WORKFLOW_ADMISSION_AUDIENCE = 'identity-directory';
 export const WORKFLOW_ADMISSION_SCOPE = 'auth.directory.read';
@@ -17,12 +17,24 @@ export class WorkflowAdmissionAuthError extends Error {
 // the directory (CTR-AID-002): no single-caller pin, no client pin, no
 // caller-agentId requirement.
 export async function authenticateWorkflowAdmission(req: Request): Promise<void> {
+  return authenticate(req);
+}
+
+export function isolatedDirectoryVerifier(keys: Parameters<typeof verifyDirectWithPublicKeys>[2]) {
+  if (process.env.NODE_ENV !== 'test' || process.env.JWT_PRIVATE_KEY || process.env.JWT_PRIVATE_KEY_FILE) {
+    throw new Error('Verification-only directory requires the isolated fixture');
+  }
+  return (req: Request) => authenticate(req, keys);
+}
+
+async function authenticate(req: Request, keys?: Parameters<typeof verifyDirectWithPublicKeys>[2]): Promise<void> {
   const header = req.header('authorization');
   const token = header?.startsWith('Bearer ') ? header.slice(7) : '';
   let claims;
   try {
     if (!token) throw new Error('missing');
-    claims = verifyV1DirectMachineToken(token, WORKFLOW_ADMISSION_AUDIENCE);
+    claims = keys ? verifyDirectWithPublicKeys(token, WORKFLOW_ADMISSION_AUDIENCE, keys)
+      : verifyV1DirectMachineToken(token, WORKFLOW_ADMISSION_AUDIENCE);
   } catch {
     throw new WorkflowAdmissionAuthError(401, 'UNAUTHORIZED');
   }

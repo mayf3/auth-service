@@ -1,6 +1,15 @@
 {
-  "contract_version": "1.17.0",
+  "contract_version": "1.18.0",
   "instances": [
+    {
+      "id": "workflow-trace-full",
+      "schema_file": "oauth.schema.json",
+      "value": {
+        "grant_type": "client_credentials",
+        "resource": "workflow-trace",
+        "scope": "trace.causal.read trace.inspect trace.payload.read trace.session.full"
+      }
+    },
     {
       "id": "owner-inquiry-service",
       "schema_file": "oauth.schema.json",

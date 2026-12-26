@@ -246,6 +246,9 @@ export interface CreateClientOutput extends MachineClientResult {
 export async function createClient(
   params: CreateClientParams,
 ): Promise<CreateClientOutput> {
+  if (params.resources.includes('workflow-trace') || params.scopes.some(scope => scope.startsWith('trace.'))) {
+    throw Object.assign(new Error('invalid_target'), { statusCode: 400 });
+  }
   const principal = await prisma.machinePrincipal.findUnique({
     where: { agentId: params.agentId },
   });

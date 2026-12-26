@@ -99,7 +99,7 @@ export function verifyRuntimeSnapshot(value: unknown): RuntimeSnapshotPayload {
   if (actual !== parsed.runtimeDigest) {
     throw new Error('Minimal Auth V1 runtime snapshot digest mismatch.');
   }
-  if (parsed.payload.formatVersion !== 1 || !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0'].includes(parsed.payload.contractVersion)) {
+  if (parsed.payload.formatVersion !== 1 || !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0'].includes(parsed.payload.contractVersion)) {
     throw new Error('Minimal Auth V1 runtime snapshot version is unsupported.');
   }
   const freeze = (parsed.payload.manifest.lifecycle as Record<string, unknown> | undefined)
@@ -109,7 +109,20 @@ export function verifyRuntimeSnapshot(value: unknown): RuntimeSnapshotPayload {
     throw new Error('Minimal Auth V1 runtime snapshot is not frozen and implementation-authorized.');
   }
   const { audienceRegistry, contractVersion, manifest } = parsed.payload;
-  if (contractVersion === '1.17.0') {
+  if (contractVersion === '1.18.0') {
+    const hash = (part: unknown) => crypto.createHash('sha256').update(JSON.stringify(part)).digest('hex');
+    if (parsed.payload.reviewedSourceGitCommit !== 'c4685f5975f1c61ea7b37940233ab320380a99d4'
+      || parsed.payload.sourceBundleDigest !== '2142361a805c4f3115e7772bda6b7907842aa37c7f7610162bff449450220f20'
+      || hash(manifest) !== '7f25e9e25b2299b5252036754a189fe102d602bd8dfbc7efaf36b3a6c6973c9f'
+      || hash(audienceRegistry) !== '1ada32d49f6a4a68a4faf358bd7169be2575993b49631a8cb76ceb6869e88461'
+      || hash(audienceRegistry.audiences) !== '0eab37d9717878d49a9e565bddb4d331341cd9ed90f7f1f2244d4da8d6446e57'
+      || actual !== 'ac2bc8c45ef4ef01eaa319da139133ef2ce7e1f503c931c43243eb4a6db3bd9d') {
+      throw new Error('Minimal Auth V1 runtime differs from the reviewed 1.18.0 source.');
+    }
+  } else if (Array.isArray(audienceRegistry.audiences)
+    && audienceRegistry.audiences.some((row) => row?.audience_id === 'workflow-trace')) {
+    throw new Error('Trace requires a reviewed runtime registry.');
+  } else if (contractVersion === '1.17.0') {
     const rows = audienceRegistry.audiences;
     if (manifest.contract_version !== contractVersion || manifest.audience_registry_version !== contractVersion
       || audienceRegistry.registry_version !== contractVersion || audienceRegistry.status !== 'frozen'

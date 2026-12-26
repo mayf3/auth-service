@@ -42,6 +42,9 @@ export interface TokenResult {
  * @throws Error with `statusCode` property for HTTP error mapping.
  */
 export async function issueToken(params: IssueTokenParams): Promise<TokenResult> {
+  if (params.resource === 'workflow-trace') {
+    throw Object.assign(new Error('invalid_target'), { statusCode: 400 });
+  }
   // 1. Find client by clientId (don't reveal if clientId exists or not)
   const client = await prisma.machineClient.findUnique({
     where: { clientId: params.clientId },
