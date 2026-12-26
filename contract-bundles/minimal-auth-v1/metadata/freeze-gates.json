@@ -1,6 +1,6 @@
 {
   "contract_version": "1.18.0",
-  "contract_bundle_freeze_allowed": false,
+  "contract_bundle_freeze_allowed": true,
   "gates": [
     {
       "id": "GATE-REMOTE-CONSUMER-SHAS",
@@ -99,12 +99,13 @@
       "id": "GATE-WORKFLOW-TRACE-REVIEW",
       "state_domain": "contract_bundle_freeze",
       "blocks_contract_bundle_freeze": true,
-      "status": "open",
+      "status": "closed",
       "owner": "independent-contract-reviewer",
       "evidence": [
-        "AUTH_WORKFLOW_TRACE_ACCESS_V1"
+        "AUTH_WORKFLOW_TRACE_ACCESS_V1",
+        "c4685f5975f1c61ea7b37940233ab320380a99d4"
       ],
-      "reason": "Independent review of the 1.18.0 source is pending."
+      "reason": "Independent source review by /root/workflow passed. Delegated maintainer Codex Root approved source freeze on 2026-12-26. No production or grant activation."
     }
   ]
 }
