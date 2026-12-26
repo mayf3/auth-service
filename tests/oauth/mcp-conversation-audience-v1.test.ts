@@ -40,7 +40,7 @@ function readBundle(relative: string): any {
 test('MCP SERVICE audience and all thirteen base projections survive website composition', () => {
   const registry = readBundle('audience-registry.json');
   assert.deepEqual(registry.audiences[12], exactAudience);
-  assert.equal(registry.audiences.length, 17);
+  assert.equal(registry.audiences.length, 18);
   // v1.16.0 intentionally extends audiences[0] (svc-workflow) to ['agent', 'service'];
   // verify audiences[0] and confirm all other base entries (indices 1..12) remain untouched.
   assert.equal(registry.audiences[0].audience_id, 'svc-workflow');
