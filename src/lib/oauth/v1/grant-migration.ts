@@ -89,6 +89,7 @@ export function planV1GrantMigration(
 ): GrantMigrationPlan {
   // Owner inquiry has a protected first-supply protocol and no legacy source.
   const inquiry = 'agent-core-owner-inquiry-v1';
+  const trace = 'workflow-trace';
   const issues: string[] = [];
   const registryById = new Map(registry.map((audience) => [audience.audienceId, audience]));
   const storedById = new Map(storedAudiences.map((audience) => [audience.audienceId, audience]));
@@ -99,6 +100,8 @@ export function planV1GrantMigration(
   for (const audience of registry) {
     const stored = storedById.get(audience.audienceId);
     if (!stored) {
+      // Missing optional Trace registration leaves only this surface disabled.
+      if (audience.audienceId === trace) continue;
       if (audience.audienceId === inquiry) {
         issues.push('owner inquiry requires an independently approved registry migration');
         continue;
@@ -118,6 +121,22 @@ export function planV1GrantMigration(
   }
 
   for (const client of clients) {
+    if (client.allowedResources.includes(trace) || client.allowedScopes.some(s => s.startsWith('trace.'))) {
+      issues.push('workflow-trace cannot be supplied from legacy fields');
+      continue;
+    }
+    const independent = client.existingGrants.find(grant => grant.audienceId === trace);
+    if (independent) {
+      const definition = registryById.get(trace);
+      if (client.existingGrants.length !== 1 || client.allowedResources.length || client.allowedScopes.length
+        || !definition || !storedById.has(trace) || !Number.isSafeInteger(independent.version)
+        || independent.version < 1 || !independent.scopes.length
+        || independent.scopes.length !== new Set(independent.scopes).size
+        || independent.scopes.some(scope => !definition.registeredScopes.includes(scope))) {
+        issues.push('workflow-trace identity is not dedicated');
+      }
+      continue;
+    }
     if (registryById.has(inquiry) && client.allowedResources.includes(inquiry)) {
       issues.push('owner inquiry cannot be supplied from legacy fields');
       continue;

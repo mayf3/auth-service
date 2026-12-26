@@ -61,6 +61,11 @@ const payload = {
 const serializedPayload = JSON.stringify(payload);
 const runtimeDigest = crypto.createHash('sha256').update(serializedPayload).digest('hex');
 
+if (manifest.contract_version === '1.18.0' &&
+    runtimeDigest !== 'ac2bc8c45ef4ef01eaa319da139133ef2ce7e1f503c931c43243eb4a6db3bd9d') {
+  throw new Error('Source differs from the frozen Workflow Trace bundle.');
+}
+
 fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
 fs.writeFileSync(outputFile, `${JSON.stringify({ payload, runtimeDigest }, null, 2)}\n`, {

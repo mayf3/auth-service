@@ -46,10 +46,10 @@ test('MCP SERVICE audience and all thirteen base projections survive website com
   assert.equal(registry.audiences[0].audience_id, 'svc-workflow');
   assert.deepEqual(registry.audiences[0].accepted_principal_types, ['agent', 'service']);
   assert.equal(registry.audiences[12].audience_id, resource);
-  assert.equal(registry.registry_version, '1.17.0');
-  assert.equal(readBundle('contract-manifest.json').contract_version, '1.17.0');
-  assert.equal(readBundle('contract-manifest.json').audience_registry_version, '1.17.0');
-  assert.equal(readBundle('schemas/contract-manifest.schema.json').properties.contract_version.const, '1.17.0');
+  assert.equal(registry.registry_version, '1.18.0');
+  assert.equal(readBundle('contract-manifest.json').contract_version, '1.18.0');
+  assert.equal(readBundle('contract-manifest.json').audience_registry_version, '1.18.0');
+  assert.equal(readBundle('schemas/contract-manifest.schema.json').properties.contract_version.const, '1.18.0');
 });
 
 test('MCP signed fixture proves the SERVICE profile and opaque exact scope with fail-closed negatives', () => {
@@ -80,7 +80,7 @@ test('MCP signed fixture proves the SERVICE profile and opaque exact scope with 
 test('actual generated loader accepts only the frozen source version, digest and authorization', () => {
   resetAuthContractForTests();
   const identity = initializeAuthContract('v1');
-  assert.equal(identity.contractVersion, '1.17.0');
+  assert.equal(identity.contractVersion, '1.18.0');
   const snapshot = JSON.parse(readFileSync(resolve('generated/minimal-auth-v1/runtime-contract.json'), 'utf8'));
   assert.equal(verifyRuntimeSnapshot(snapshot).reviewedSourceGitCommit,
     readBundle('contract-manifest.json').lifecycle.contract_bundle_freeze.reviewed_source_git_commit);

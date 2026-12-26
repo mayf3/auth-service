@@ -254,6 +254,16 @@ export function verifyV1DirectMachineToken(
   expectedAudience: string,
   now = Math.floor(Date.now() / 1000),
 ): V1DirectMachineTokenClaims {
+  return verifyDirectWithPublicKeys(token, expectedAudience, getWorkflowKeyring().verificationKeys, now);
+}
+
+// Allows a verification-only consumer to keep the issuer's private key out of its process.
+export function verifyDirectWithPublicKeys(
+  token: string,
+  expectedAudience: string,
+  keys: ReadonlyMap<string, { publicKey: import('node:crypto').KeyObject }>,
+  now = Math.floor(Date.now() / 1000),
+): V1DirectMachineTokenClaims {
   const settings = getV1ContractSettings();
   const audience = getV1AudienceDefinitions().find(
     (candidate) => candidate.audienceId === expectedAudience,
@@ -265,7 +275,7 @@ export function verifyV1DirectMachineToken(
   if (header.alg !== 'RS256' || typeof header.kid !== 'string') {
     throw new Error('V1 token requires alg=RS256 and kid.');
   }
-  const key = getWorkflowKeyring().verificationKeys.get(header.kid);
+  const key = keys.get(header.kid);
   if (!key) throw new Error('V1 token kid is not recognized.');
   const publicKey = key.publicKey.export({ format: 'pem', type: 'spki' });
   const claims = jwt.verify(token, publicKey, {

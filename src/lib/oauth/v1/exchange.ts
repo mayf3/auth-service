@@ -220,6 +220,7 @@ export async function authorizeV1TokenExchange(
   }
 
   const sourceAudience = unverifiedAudience(params.subjectToken);
+  if (sourceAudience === 'workflow-trace') invalidGrant('source_audience_not_accepted');
   let sourceClaims: V1DirectMachineTokenClaims;
   try {
     sourceClaims = verifyV1DirectMachineToken(params.subjectToken, sourceAudience);

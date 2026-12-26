@@ -1,3 +1,4 @@
+import { bindTraceRequest, traceResource } from '../lib/oauth/v1/trace-channel.js';
 /**
  * POST /oauth/token — Client Credentials Grant
  *
@@ -150,6 +151,10 @@ export function createOAuthRouter(deps?: OAuthRouterDependencies): Router {
         resource: validatedResource,
         scope: validatedScope,
       };
+      if (validatedResource === traceResource) {
+        if (env.AUTH_CONTRACT_MODE !== 'v1') throw new OAuthHttpError(400, 'invalid_target');
+        bindTraceRequest(req, tokenParams);
+      }
       const result = env.AUTH_CONTRACT_MODE === 'v1'
         ? await doIssueV1DirectToken(tokenParams)
         : await issueToken(tokenParams);
@@ -164,6 +169,7 @@ export function createOAuthRouter(deps?: OAuthRouterDependencies): Router {
         scope: result.scope,
       });
     } catch (err: any) {
+      if (err instanceof OAuthHttpError) throw err;
       const status = err.statusCode || 500;
       const message = err.message || 'internal_error';
       const oauthError = mapToOAuthError(message, status);

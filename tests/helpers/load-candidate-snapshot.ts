@@ -148,12 +148,21 @@ export function loadCandidateSnapshot(candidatePath?: string): CandidateSnapshot
 
 	// Validate version (accept 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0, 1.8.0, and the reconciled 1.14.0)
 	  if (parsed.payload.formatVersion !== 1
-	    || !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0'].includes(parsed.payload.contractVersion)) {
+	    || !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0'].includes(parsed.payload.contractVersion)) {
     throw new Error('Candidate runtime snapshot version is unsupported.');
   }
 
   const registry = parsed.payload.audienceRegistry;
   const audienceDefinitions = parseAudienceDefinitions(registry);
+  if (parsed.payload.contractVersion === '1.18.0') {
+    const digest = crypto.createHash('sha256').update(JSON.stringify(registry.audiences)).digest('hex');
+    if (digest !== '0eab37d9717878d49a9e565bddb4d331341cd9ed90f7f1f2244d4da8d6446e57'
+      || parsed.payload.manifest.contract_version !== '1.18.0'
+      || parsed.payload.manifest.audience_registry_version !== '1.18.0'
+      || registry.registry_version !== '1.18.0') throw new Error('Trace candidate registry mismatch.');
+  } else if (audienceDefinitions.some((item) => item.audienceId === 'workflow-trace')) {
+    throw new Error('Trace requires 1.18.0.');
+  }
 
   return {
     contractVersion: parsed.payload.contractVersion,
