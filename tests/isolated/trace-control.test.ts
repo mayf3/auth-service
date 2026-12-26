@@ -25,13 +25,15 @@ function spawnAuth() {
   return { child, custody, send, read, exit, logs };
 }
 
-test('ACC-AWTA-006/009: parent-only startup, tokens, real directory, fenced readback and cleanup',
+for (const resolver of [false, true]) test(
+  'ACC-AWTA-006/009: parent-only startup, tokens, real directory, fenced readback and cleanup' +
+    (resolver ? ' with isolated EAPR resolution' : ' without EAPR'),
   { timeout: 120000 }, async () => {
     const { child, custody, send, read, exit, logs } = spawnAuth();
     const keys = generateKeyPairSync('ed25519');
     const start = { op: 'start', tenantId: 'tenant', environmentId: 'test',
       signerKeyId: 'test-supervisor', publicKey: keys.publicKey.export({ format: 'pem', type: 'spki' }) };
-    send(start);
+    send(resolver ? { ...start, resolver: true } : start);
     try {
       const ready = await read();
       assert.equal(ready.event, 'ready');
@@ -43,7 +45,8 @@ test('ACC-AWTA-006/009: parent-only startup, tokens, real directory, fenced read
       const ca = fs.readFileSync(wire.caFile);
       const clients = wire.clients;
       const secrets = Object.keys(clients).map(name => clients[name].secret);
-      assert.equal(new Set(secrets).size, 10);
+      assert.equal(new Set(secrets).size, resolver ? 11 : 10);
+      assert.equal(Object.hasOwn(clients, 'resolver'), resolver);
       assert.equal(clients.reader.principalId, clients.source.principalId);
       assert.notEqual(clients.reader.clientId, clients.source.clientId);
       const request = (url: string, authorization: string, body?: string) => new Promise<any>((resolve, reject) => {
@@ -82,6 +85,37 @@ test('ACC-AWTA-006/009: parent-only startup, tokens, real directory, fenced read
       await assert.rejects(request(wire.origin + path, 'Bearer ' + readToken));
       await assert.rejects(request(wire.directoryOrigin + path,
         'Bearer ' + await token('source', 'svc-workflow', 'workflow.read')));
+      const exact = (id: string) => '/api/v1/agent-principals/' + id + '/agent';
+      const target = exact(clients.assignee.principalId);
+      const audience = 'agent-principal-resolution';
+      const scope = 'auth.agent.resolve';
+      await assert.rejects(token('scheduler', audience, scope), /Rejected: 4\d\d/);
+      await assert.rejects(token('admission', audience, scope), /Rejected: 4\d\d/);
+      await assert.rejects(request(wire.directoryOrigin + target, 'Bearer ' + readToken),
+        resolver ? /Rejected: 401/ : /Rejected: 404/);
+      if (resolver) {
+        assert.equal(clients.resolver.principalId, clients.scheduler.principalId);
+        assert.equal(clients.resolver.agentId, clients.scheduler.agentId);
+        assert.notEqual(clients.resolver.clientId, clients.scheduler.clientId);
+        const bearer = 'Bearer ' + await token('resolver', audience, scope);
+        const resolve = (path: string) => request(wire.directoryOrigin + path, bearer);
+        for (const { principalId, agentId } of [clients.assignee, clients.assignee2]) {
+          assert.deepEqual(await resolve(exact(principalId)), { principalId, agentId });
+          assert.deepEqual(await resolve(exact(principalId.toUpperCase())), { principalId, agentId });
+        }
+        await assert.rejects(resolve(exact(randomUUID())), /Rejected: 404/);
+        await assert.rejects(resolve(exact(clients.admission.principalId)), /Rejected: 422/);
+        await assert.rejects(resolve(exact('not-a-uuid')), /Rejected: 400/);
+        await assert.rejects(resolve(target + '?list=1'), /Rejected: 400/);
+        await assert.rejects(resolve(path), /Rejected: 401/);
+        await assert.rejects(resolve('/.well-known/jwks.json'), /Rejected: 404/);
+        await assert.rejects(request(wire.origin + target, bearer), /Rejected: 404/);
+        const dispatch = await token('scheduler', 'svc-workflow', 'workflow.read');
+        await assert.rejects(request(wire.directoryOrigin + target, 'Bearer ' + dispatch), /Rejected: 401/);
+        await assert.rejects(token('resolver', 'svc-workflow', 'workflow.read'), /Rejected: 4\d\d/);
+        await assert.rejects(token('resolver', 'workflow-trace', 'trace.inspect'), /Rejected: 4\d\d/);
+        await assert.rejects(token('resolver', 'identity-directory', 'auth.directory.read'), /Rejected: 4\d\d/);
+      }
       send({ op: 'revoke' });
       const challenge = await read();
       assert.equal(challenge.event, 'fence');
@@ -108,6 +142,7 @@ test('ACC-AWTA-006/009: parent-only startup, tokens, real directory, fenced read
       assert.equal(revoked.changeId, closure.changeId);
       assert.ok(revoked.readback && revoked.directDenied && revoked.issuerStopped);
       await assert.rejects(mint());
+      if (resolver) await assert.rejects(token('resolver', audience, scope));
       send({ op: 'stop' });
       const result = await read();
       assert.equal(result.event, 'stopped');

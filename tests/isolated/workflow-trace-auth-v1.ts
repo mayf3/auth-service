@@ -16,6 +16,7 @@ import { startDirectory, startIssuer } from './trace-listeners.js';
 
 const start = z.object({
   op: z.literal('start'), tenantId: label, environmentId: label,
+  resolver: z.literal(true).optional(),
   signerKeyId: label, publicKey: z.string().max(256).startsWith('-----BEGIN PUBLIC KEY-----'),
 }).strict();
 const closed = z.object({
@@ -89,10 +90,10 @@ async function run() {
     });
     const identity = initializeAuthContract('v1');
     requireTrace(identity.contractVersion === '1.18.0');
-    const clients = await provision(test, env, () => phase === 'starting' && !issuer && !directory);
+    const clients = await provision(test, env, () => phase === 'starting' && !issuer && !directory, parameters.resolver);
     phase = 'listening';
-    issuer = await startIssuer(test);
-    directory = await startDirectory(test, keys.publicKey, keys.kid);
+    issuer = await startIssuer(test, parameters.resolver);
+    directory = await startDirectory(test, keys.publicKey, keys.kid, parameters.resolver);
     const { origin } = issuer;
     const caFile = test.file('ca.pem');
     requireTrace(process.ppid === parent && !process.stdin.destroyed && !git('status', '--porcelain')

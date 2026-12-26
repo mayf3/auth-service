@@ -23,7 +23,7 @@
  */
 
 import type { NextFunction, Request, Response } from 'express';
-import { verifyV1DirectMachineToken } from '../lib/oauth/v1/signer.js';
+import { verifyDirectWithPublicKeys, verifyV1DirectMachineToken } from '../lib/oauth/v1/signer.js';
 import { prisma } from '../lib/prisma.js';
 
 /** Audience registered by AUTH_SERVICE_EXACT_AGENT_PRINCIPAL_RESOLUTION_V1. */
@@ -37,6 +37,21 @@ function deny(status: 401 | 403 | 500, code: string, res: Response): void {
 }
 
 export async function v1AgentPrincipalAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  return authenticate(req, res, next);
+}
+
+/** The isolated directory only holds the ephemeral issuer's public key. */
+export function isolatedAgentPrincipalVerifier(keys: Parameters<typeof verifyDirectWithPublicKeys>[2]) {
+  if (process.env.NODE_ENV !== 'test' || process.env.AUTH_CONTRACT_MODE !== 'v1'
+      || process.env.JWT_PRIVATE_KEY || process.env.JWT_PRIVATE_KEY_FILE || keys.size !== 1) {
+    throw new Error('Verification-only resolver requires the isolated fixture');
+  }
+  return (req: Request, res: Response, next: NextFunction) => authenticate(req, res, next, keys);
+}
+
+async function authenticate(
+  req: Request, res: Response, next: NextFunction, keys?: Parameters<typeof verifyDirectWithPublicKeys>[2],
+): Promise<void> {
   const authHeader = req.header('authorization');
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : '';
   if (!token) {
@@ -49,7 +64,8 @@ export async function v1AgentPrincipalAuth(req: Request, res: Response, next: Ne
   //         (via the audience registry) principal_type=agent.
   let claims;
   try {
-    claims = verifyV1DirectMachineToken(token, RESOLUTION_AUDIENCE);
+    claims = keys ? verifyDirectWithPublicKeys(token, RESOLUTION_AUDIENCE, keys)
+      : verifyV1DirectMachineToken(token, RESOLUTION_AUDIENCE);
   } catch {
     deny(401, 'UNAUTHORIZED', res);
     return;
