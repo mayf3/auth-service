@@ -393,7 +393,7 @@ const audienceIds = registry.audiences.map((audience) => audience.audience_id);
 const audienceById = new Map(registry.audiences.map((audience) => [audience.audience_id, audience]));
 check(new Set(audienceIds).size === audienceIds.length, 'registry: duplicate Audience ID');
 check([...audienceIds].sort(asciiCompare).join('\0')
-  === ['adc-v2', 'agent-core-owner-inquiry-v1', 'agent-core-mcp-conversation-v1', 'agent-core-notification-ingress-v1', 'agent-core-website-human-v1', 'agent-core-website-transport-v1', 'agent-directory', 'agent-principal-resolution', 'agent-session-messaging', 'execution-history', 'identity-directory', 'life-workbench', 'scheduler', 'svc-auth', 'svc-forum', 'svc-okr', 'svc-workflow'].sort(asciiCompare).join('\0'), 'registry: first-wave Audience set changed');
+  === ['adc-v2', 'agent-core-owner-inquiry-v1', 'agent-core-mcp-conversation-v1', 'agent-core-notification-ingress-v1', 'agent-core-website-human-v1', 'agent-core-website-transport-v1', 'agent-directory', 'agent-principal-resolution', 'agent-session-messaging', 'execution-history', 'identity-directory', 'life-workbench', 'scheduler', 'svc-auth', 'svc-forum', 'svc-okr', 'svc-workflow', 'workflow-trace'].sort(asciiCompare).join('\0'), 'registry: first-wave Audience set changed');
 check(JSON.stringify(audienceById.get('execution-history')) === JSON.stringify({
   "audience_id": "execution-history",
   "resource_service": "execution-history",
@@ -460,6 +460,34 @@ check(JSON.stringify(registry.audiences[16]) === JSON.stringify({
   "notes": "Dedicated Personal SERVICE for a restricted Core owner inquiry."
 }),
   'registry: exact SERVICE owner inquiry entry required');
+check(registry.status === (freezeState.frozen ? 'frozen' : 'candidate'),
+  'registry: stage does not match the source freeze');
+check(crypto.createHash('sha256').update(JSON.stringify(registry.audiences.slice(0, 17))).digest('hex')
+  === '9832fed95e2b6f8e229bdf64c5e17f2792869ad493910d83f0e1eb79368ec274',
+  'registry: changed an existing 1.17.0 audience or order');
+check(JSON.stringify(registry.audiences[17]) === JSON.stringify({
+  "audience_id": "workflow-trace",
+  "resource_service": "workflow-trace",
+  "scope_namespace": "trace",
+  "accepted_principal_types": [
+    "agent",
+    "service"
+  ],
+  "human_access_enabled": false,
+  "machine_access_enabled": true,
+  "delegated_access_enabled": false,
+  "registered_scopes": [
+    "trace.causal.read",
+    "trace.export",
+    "trace.inspect",
+    "trace.payload.read",
+    "trace.session.full"
+  ],
+  "status": "active",
+  "freeze_ready": true,
+  "notes": "Direct machine access to the managed Workflow Trace reader."
+}),
+  'registry: expected the exact direct workflow-trace entry');
 check(manifest.audience_registry_version === registry.registry_version, 'manifest: registry linkage mismatch');
 
 const mcpConversationAudience = audienceById.get('agent-core-mcp-conversation-v1');
@@ -622,6 +650,53 @@ function checkOwnerInquiry() {
   }
 }
 checkOwnerInquiry();
+
+// Ephemeral fixture credentials never leave the validator.
+function checkTrace() {
+  const resource = 'workflow-trace';
+  const scope = 'trace.causal.read trace.inspect trace.payload.read trace.session.full';
+  const row = schemaInstances.instances.find((item) => item.id === 'workflow-trace-full');
+  check(row?.value.grant_type === 'client_credentials' && row.value.resource === resource
+    && row.value.scope === scope, 'workflow-trace: missing exact FULL request');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const header = { kid: 'workflow-trace-fixture', alg: 'RS256' };
+  const keys = { keys: [{ ...publicKey.export({ format: 'jwk' }), ...header, use: 'sig' }] };
+  const kids = validatePublicJwks(keys);
+  for (const principal of ['agent', 'service']) {
+    const claims = {
+      iss: 'auth-service', sub: '10000000-0000-4000-8000-000000000018', principal_type: principal,
+      ...(principal === 'agent' ? { agent_id: 'agt_trace-fixture' } : {}),
+      aud: resource, client_id: 'fixture-trace-' + principal, scope, type: 'access', token_use: 'access',
+      version: 'v1', jti: 'workflow-trace-fixture-' + principal, iat: positive.now,
+      nbf: positive.now, exp: positive.now + 600,
+    };
+    const input = [header, claims].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
+    const signature = crypto.sign('RSA-SHA256', Buffer.from(input), privateKey);
+    verifyCompactJwt(input + '.' + signature.toString('base64url'), keys, header, claims);
+    assertSchemaInstance(schemaValidators, 'token-profiles.schema.json', claims, 'trace-' + principal);
+    function validate(patch, grants = { [resource]: scope.split(' ') }) {
+      validateFixture({ header, profile: 'direct_machine_access', claims: { ...claims, ...patch },
+        authorization_context: { requested_scope: scope, machine_access_grants: grants },
+      }, manifest, audienceById, kids, positive.now);
+    }
+    validate({});
+    for (const [patch, grants, expected] of [
+      [{ act: {} }, undefined, 'PROFILE_FORBIDDEN_CLAIM'],
+      [{ scope: 'trace.inspect trace.inspect' }, undefined, 'INVALID_SCOPE_WIRE'],
+      [{ scope: 'workflow.read' }, undefined, 'INVALID_SCOPE_NAMESPACE'],
+      [{}, { [resource]: ['trace.inspect'] }, 'INVALID_SCOPE_GRANT'],
+      [{}, { 'execution-history': ['execution.history.read'] }, 'INVALID_SCOPE_GRANT'],
+    ]) {
+      try {
+        validate(patch, grants);
+        errors.push('workflow-trace: accepted negative ' + expected);
+      } catch (error) {
+        check(error.code === expected, 'workflow-trace: expected ' + expected + ', got ' + error.code);
+      }
+    }
+  }
+}
+checkTrace();
 
 const mcpFixture = positiveByName.get('direct-service-mcp-conversation');
 check(Boolean(mcpFixture), 'MCP conversation: missing signed SERVICE positive fixture');

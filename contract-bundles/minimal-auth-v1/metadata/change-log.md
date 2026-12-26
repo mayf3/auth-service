@@ -572,3 +572,11 @@ they do not declare deployed version or downstream runtime conformance.
 - Link all versioned metadata, fixtures, schema and loaders. The new
   conformance case signs a synthetic fixture in memory with a disposable key.
   Source review and isolated tests do not activate a service.
+
+## 1.18.0 — 2026-12-26
+
+- Add `workflow-trace` for direct AGENT and SERVICE clients under
+  `AUTH_WORKFLOW_TRACE_ACCESS_V1`. Preserve all 17 preceding entries in order.
+- Register five independent Trace scopes. Grant supply, issuer activation,
+  source access and release authorization remain separate decisions.
+- Keep production deployment and consumer migration unchanged.
