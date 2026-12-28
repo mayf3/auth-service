@@ -1,0 +1,5 @@
+name = "directProjection"
+defaultTargets = ["Admission"]
+
+[[lean_lib]]
+name = "Admission"
