@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "project": "主体认证、令牌签发及校验，通用授权、受众与权限范围约束；不决定工作台的业务步骤或角色委派，不指定部署端点、实例身份或凭据。",
+  "responsibilities": [
+    {
+      "id": "service",
+      "statement": "TypeScript 认证服务源码、数据模型与构建配置"
+    },
+    {
+      "id": "contracts",
+      "statement": "对外发布的契约包"
+    },
+    {
+      "id": "packages",
+      "statement": "服务内部复用的共享包"
+    },
+    {
+      "id": "deployment",
+      "statement": "部署配置与镜像装配"
+    },
+    {
+      "id": "verification",
+      "statement": "测试与夹具"
+    },
+    {
+      "id": "operations",
+      "statement": "对账、预检与一致性验证脚本；只读或只写经授权的状态，不承载业务流程定义"
+    },
+    {
+      "id": "records",
+      "statement": "本仓的 Spec、计划、审计与报告"
+    },
+    {
+      "id": "governance",
+      "statement": "本仓采用的治理分发与本地声明"
+    },
+    {
+      "id": "community",
+      "statement": "社区健康文件与 CI"
+    },
+    {
+      "id": "entrypoints",
+      "statement": "入口、构建清单、镜像装配与忽略文件"
+    }
+  ],
+  "non_goals": [
+    "决定工作台的业务步骤或角色委派",
+    "指定部署端点、实例身份或凭据"
+  ],
+  "scope_roots": [
+    {
+      "path": ".",
+      "kind": "units"
+    },
+    {
+      "path": "docs",
+      "kind": "docs"
+    }
+  ],
+  "entrypoint_owner": "entrypoints",
+  "units": [
+    {
+      "path": ".agents",
+      "owner": "governance"
+    },
+    {
+      "path": ".dockerignore",
+      "owner": "entrypoints"
+    },
+    {
+      "path": ".github",
+      "owner": "community"
+    },
+    {
+      "path": ".gitignore",
+      "owner": "entrypoints"
+    },
+    {
+      "path": "AGENTS.md",
+      "owner": "entrypoints"
+    },
+    {
+      "path": "Dockerfile",
+      "owner": "entrypoints"
+    },
+    {
+      "path": "contract-bundles",
+      "owner": "contracts"
+    },
+    {
+      "path": "deploy",
+      "owner": "deployment"
+    },
+    {
+      "path": "docker-compose.yml",
+      "owner": "entrypoints"
+    },
+    {
+      "path": "docs",
+      "owner": "records"
+    },
+    {
+      "path": "package-lock.json",
+      "owner": "entrypoints"
+    },
+    {
+      "path": "package.json",
+      "owner": "entrypoints"
+    },
+    {
+      "path": "packages",
+      "owner": "packages"
+    },
+    {
+      "path": "prisma",
+      "owner": "service"
+    },
+    {
+      "path": "scripts",
+      "owner": "operations"
+    },
+    {
+      "path": "src",
+      "owner": "service"
+    },
+    {
+      "path": "tests",
+      "owner": "verification"
+    },
+    {
+      "path": "tsconfig.json",
+      "owner": "entrypoints"
+    },
+    {
+      "path": "docs/audits",
+      "owner": "assurance"
+    },
+    {
+      "path": "docs/contracts",
+      "owner": "contract"
+    },
+    {
+      "path": "docs/plans",
+      "owner": "plan"
+    },
+    {
+      "path": "docs/specs",
+      "owner": "authority"
+    }
+  ],
+  "legacy": [
+    {
+      "path": "docs/DESIGN.md",
+      "reason": "文档散落在 docs/ 顶层、不在任何家中；应按种类迁入对应的家后删除本条"
+    },
+    {
+      "path": "docs/reports",
+      "reason": "评审与验收记录的第二个家：与 docs/audits 同为 assurance；合并后删除本条"
+    }
+  ],
+  "ignore": []
+}
