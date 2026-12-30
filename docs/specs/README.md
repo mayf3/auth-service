@@ -30,6 +30,7 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 
 | Spec ID | Kind | Status | Implementation authority | Purpose |
 |---|---|---|---|---|
+| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1.md) | implementation | accepted | contracts on main | 独立真人任务见证与单次确认，限定配对客户，无通用权限或生产授权 |
 | [`AUTH_WORKFLOW_TRACE_ACCESS_V1`](AUTH_WORKFLOW_TRACE_ACCESS_V1.md) | implementation | accepted | contracts on main | Dedicated Workflow Trace audience, direct machine grants and coordinated revocation. No production authority. |
 | [`AUTH_SERVICE_OWNER_INQUIRY_V1`](AUTH_SERVICE_OWNER_INQUIRY_V1.md) | implementation | accepted under explicit owner delegation | contracts only after paired acceptance and main integration | Dedicated Personal SERVICE for one restricted Core owner inquiry. No production authority. |
 | [`AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1`](AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1.md) | implementation | accepted under explicit owner delegation | contracts after main integration | Optional private loopback TLS for the dedicated inquiry. No deployment authority. |
