@@ -97,9 +97,13 @@ function sourceIp(req: Request) {
   return 'local';
 }
 
+export function directTokenPath(req: Request) {
+  return req.method === 'POST' && /^\/oauth\/token\/?$/i.test(req.path);
+}
+
 function candidate(req: Request) {
   const grant = req.body?.grant_type;
-  return req.method === 'POST' && /^\/oauth\/token\/?$/i.test(req.path)
+  return directTokenPath(req)
     && (grant === 'client_credentials' || (Array.isArray(grant) && grant.includes('client_credentials')));
 }
 
@@ -125,7 +129,9 @@ export class VerifiedDirectQuota {
   state() {
     return { ready: this.windows.ready(), inFlight: this.running, waiting: this.waiting.size };
   }
+  deferred(req: Request) { return this.globals.has(req); }
   global(source: RequestHandler, req: Request, res: Response, next: NextFunction) {
+    if (directTokenPath(req)) res.set({ 'Cache-Control': 'no-store', 'Pragma': 'no-cache' });
     if (!candidate(req)) return source(req, res, next);
     this.globals.set(req, source);
     next();
@@ -147,7 +153,6 @@ export class VerifiedDirectQuota {
         }
         this.running++;
         this.active.set(req, { req, token, source, row });
-        if (!uniqueCredential(req)) return next(new OAuthHttpError(401, 'invalid_client'));
         next();
       } catch (err) { next(err); }
     };
@@ -165,6 +170,7 @@ export class VerifiedDirectQuota {
   bind(req: Request, params: object) {
     const t = this.active.get(req);
     if (!t?.row || t.params || this.bound.has(params) || req.socket.destroyed) throw unavailable();
+    if (!uniqueCredential(req)) throw new OAuthHttpError(401, 'invalid_client');
     t.params = params;
     this.bound.set(params, t);
   }

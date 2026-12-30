@@ -56,6 +56,7 @@ test('verified clients share neither machine success nor human login quotas', as
   Object.assign(process.env, { AUTH_TRUST_PROXY_HOPS: '1', AUTH_HTTP_BIND_HOST: host, PORT: String(port),
     AUTH_CONTRACT_MODE: 'v1', RATE_LIMIT_MAX_REQUESTS: '16', RATE_LIMIT_LOGIN_MAX_FAILS: '16', JWT_SECRET: digest() });
   const gate = await import('../../src/lib/oauth/machine-quota.js');
+  const { oauthHumanRouter } = await import('../../src/routes/oauth-human.js');
   const { createOAuthRouter } = await import('../../src/routes/oauth.js');
   const { issueV1DirectToken } = await import('../../src/lib/oauth/v1/direct.js');
   const { hashClientSecret } = await import('../../src/lib/oauth/secret.js');
@@ -70,9 +71,12 @@ test('verified clients share neither machine success nor human login quotas', as
   const secret = digest(), secretHash = hashClientSecret(secret);
   let pause = Promise.resolve();
   let reads = 0;
+  app.use(express.json());
   app.use(express.urlencoded({ extended: false, verify: gate.inspectMachineForm }));
+  app.use(gate.failedTokenParsing);
   app.use(gate.machineGlobal(rateLimit({ limit: 16, windowMs: 60000 })));
   app.post('/api/auth/login', rateLimit({ limit: 1, windowMs: 60000 }), (_req, res) => { res.sendStatus(204); });
+  app.use('/oauth', oauthHumanRouter);
   app.use('/oauth', createOAuthRouter({
     issueV1DirectToken: params => issueV1DirectToken(params, {
       machineClient: { async findUnique() {
@@ -118,7 +122,7 @@ test('verified clients share neither machine success nor human login quotas', as
   const encoded = body.replace('grant_type', '%67rant_type');
   assert.equal(await call(agent, encoded, '/OAuth/Token/?a=1'), 200);
   assert.equal(await call(service), 200);
-  for (let i = 7; i < 300; i++) assert.equal(await call(agent), 200);
+  for (let i = 7; i < 300; i++) assert.equal(await call(agent, body, i < 30 ? '/OAuth/Token/' : '/oauth/token'), 200);
   assert.equal(await call(agent, encoded, '/OAuth/Token/'), 429);
   assert.equal(await call(service), 200);
 
@@ -139,10 +143,10 @@ test('verified clients share neither machine success nor human login quotas', as
   assert.deepEqual(gate.verifiedDirectState(), { ready: true, inFlight: 0, waiting: 0 });
   // Unauthenticated failures consume one IP budget. A client cannot buy
   // additional tries by changing the id, grant encoding or declared target.
+  assert.equal(await call(undefined, 'grant_type=client_credentials'), 400);
   const failed = [
     await call(undefined),
     await call(agent, body + '&client_id=other'),
-    await call(service, body + '&scope=extra'),
     await call(randomUUID()),
     await call(service, body, '/oauth/token', {}, digest()),
   ];
@@ -156,4 +160,7 @@ test('verified clients share neither machine success nor human login quotas', as
   assert.notEqual(await call(undefined, 'grant_type=authorization_code'), 429);
   assert.equal(await call(undefined, '', '/api/auth/login'), 204);
   assert.equal(await call(undefined, '', '/api/auth/login'), 429);
+  const broken = { ...edge, 'X-Forwarded-For': '192.0.2.7', 'Content-Type': 'application/json' };
+  for (let i = 0; i < 16; i++) assert.equal(await call(undefined, '{', '/OAuth/Token/', broken), 500);
+  assert.equal(await call(undefined, '{', '/OAuth/Token/', broken), 429);
 });

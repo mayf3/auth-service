@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import type { IncomingMessage } from 'node:http';
-import { VerifiedDirectQuota, DirectWindows } from './verified-direct-quota.js';
+import { VerifiedDirectQuota, DirectWindows, directTokenPath } from './verified-direct-quota.js';
 import { isIP } from 'node:net';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
@@ -40,8 +40,10 @@ export function installVerifiedDirectQuota(firstBoot: boolean) {
   direct = new VerifiedDirectQuota(new DirectWindows(firstBoot));
 }
 export function verifiedDirectState() { return direct?.state(); }
-export function verifiedMachineCredential(params: { clientId: string }, clientId: string) {
-  direct?.authenticated(params, clientId);
+// The human router precedes the machine router. Match only requests
+// classified at the original mount, even for equivalent Express paths.
+export function bypassHumanTokenLimiter(req: Request) {
+  return !!direct && (direct.deferred(req) || rejected.has(req));
 }
 let lastWarning = 0;
 const loopback = (ip = '') => ip === '::1' || (isIP(ip) === 4 && ip.startsWith('127.'));
@@ -201,7 +203,7 @@ export function machineGlobal(source: RequestHandler): RequestHandler {
 // failure. Discard the raw body/error and never dispatch a grant for it.
 const rejected = new WeakMap<Request, 'cors' | 'body'>();
 export const failedTokenParsing: ErrorRequestHandler = (error, req, _res, next) => {
-  if (req.method !== 'POST' || req.path !== '/oauth/token') return next(error);
+  if (direct ? !directTokenPath(req) : req.method !== 'POST' || req.path !== '/oauth/token') return next(error);
   forms.delete(req);
   req.body = {};
   rejected.set(req, error?.message === 'CORS origin not allowed' ? 'cors' : 'body');
@@ -241,7 +243,9 @@ export function bindMachineQuota(req: Request, params: object) {
 
 // Synchronous with the native authorization result and signature. No
 // alternative authentication or signing path and no client-supplied key.
-export function chargeMachine(params: { clientId: string }, authenticated: string) {
+export function chargeMachine(params: { clientId: string }, authenticated: string,
+  phase: 'verified' | 'sign' = 'sign') {
+  if (phase === 'verified') return direct?.authenticated(params, authenticated);
   if (direct) return direct.beforeSign(params, authenticated);
   const ticket = proofs.get(params);
   if (!ticket) return;

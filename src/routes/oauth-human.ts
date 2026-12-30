@@ -23,6 +23,8 @@ import type { PresentedClientAuth } from '../lib/oauth/v1/human-support.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { OAuthHttpError } from '../utils/http-error.js';
 
+import { bypassHumanTokenLimiter } from '../lib/oauth/machine-quota.js';
+
 export const oauthHumanRouter = Router();
 
 const humanLimiter = rateLimit({
@@ -32,7 +34,7 @@ const humanLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'invalid_client', error_description: 'Too many requests' },
   skip: (req) => env.AUTH_CONTRACT_MODE !== 'v1' || (
-    req.path === '/token'
+    (req.path === '/token' || bypassHumanTokenLimiter(req))
     && req.body?.grant_type !== 'authorization_code'
     && req.body?.grant_type !== 'refresh_token'
   ),

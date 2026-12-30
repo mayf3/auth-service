@@ -26,6 +26,9 @@ function change(path, pairs) {
   patched.set(path, text);
 }
 const imported = file => readFileSync(join(root, file), 'utf8').split('\n').find(l => l.includes('machine-quota.js'));
+const human = 'src/routes/oauth-human.ts';
+change(human, [["    req.path === '/token'\n", "    (req.path === '/token' || bypassHumanTokenLimiter(req))\n"]]);
+patched.set(human, imported(human) + '\n' + patched.get(human));
 const router = 'src/routes/oauth.ts';
 const server = 'src/server.ts';
 change(server, [
@@ -51,7 +54,11 @@ for (const [path, needle, client] of [
   const edits = [[needle, needle.match(/^ +/)[0] + 'chargeMachine(params, ' + client + '.clientId);\n' + needle]];
   if (client === 'authorized') {
     const check = '  if (!runtimeAudience.acceptedPrincipalTypes.includes(client.principal.principalType))';
-    edits.push([check, '  verifiedMachineCredential(params, client.clientId);\n' + check]);
+    const result = '): Promise<V1DirectAuthorization> {';
+    edits.push([result, '  onAuthenticated?: (canonicalId: string) => void,\n' + result]);
+    edits.push([check, '  onAuthenticated?.(client.clientId);\n' + check]);
+    edits.push(['    const authorized = await authorizeV1DirectToken(params, database);',
+      "    const authorized = await authorizeV1DirectToken(params, database, id => chargeMachine(params, id, 'verified'));"]);
   }
   change(path, edits);
   patched.set(path, imported(path) + '\n' + patched.get(path));
