@@ -1,6 +1,12 @@
 ---
 spec_id: AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V4
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for increasing authenticated machine capacity only"
+accepted_at: "2026-12-30T15:12:30+00:00"
+accepted_proposal_head: 04ce59c609fd291046c83b98b486de4849a98821
+accepted_proposal_sha256: 9d3e5e07dfd846d63df19d6a26a0555c2c3654d532009713bb108702f6966df0
+acceptance_base: 7ccc8540f4d9b5276cf71d9a7547813d1d308169
+independent_review: "Checker R1 ACCEPT. Verified client budget only, all failure ceilings, grant rules and pairing constraints preserved."
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts
