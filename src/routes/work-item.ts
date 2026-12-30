@@ -15,6 +15,8 @@ import {
   hash, pairing, readRequest, requireFact, submitRequest, verifyEvidence, WorkItemError,
   type Input, type Pair, type Query, type WorkItemEvidence,
 } from '../lib/oauth/v1/work-item-evidence.js';
+import { beginLogin, exchangeLogin, lockDedicatedSource } from '../lib/oauth/v1/work-item-flow.js';
+import { dedicated, dedicatedPolicy, type ClientPolicy } from '../lib/oauth/v1/work-item-client.js';
 import { installPair, pairId } from '../lib/oauth/v1/work-item-login.js';
 
 type Source = { sub: string; stateHash: string; expiry: number };
@@ -54,13 +56,16 @@ async function lockSource(tx: Prisma.TransactionClient, p: Pair, q: Query) {
     include: { audience: true },
   });
   assertHumanAudienceGrant(p.loginAudience, grant ?? undefined);
+  return source[0];
+}
+
+async function checkIndexes(tx: Prisma.TransactionClient) {
   const indexes = await tx.$queryRaw<{ ready: boolean }[]> `
     SELECT count(*)=3 AS ready FROM pg_index
     WHERE indrelid='auth_security_audits'::regclass AND indisunique AND indisvalid AND indisready
       AND indexrelid IN (to_regclass('hwi_key_unique'), to_regclass('hwi_challenge_unique'),
                          to_regclass('hwi_confirmation_unique'))`;
   requireFact(indexes[0]?.ready, 503);
-  return source[0];
 }
 
 function sign(claims: object) {
@@ -97,7 +102,8 @@ async function issueWorkItem(p: Pair, readers: WorkItemEvidence, input: Input, a
       called = true;
       const grant = structuredClone(provided);
       reply = await prisma.$transaction(async tx => {
-        const source = await lockSource(tx, p, q);
+        await checkIndexes(tx);
+        const source = dedicated(p) ? await lockDedicatedSource(tx, p, q) : await lockSource(tx, p, q);
         const proof = await verifyEvidence(readers, input, q, grant, source.stateHash);
         const iat = now();
         const exp = Math.min(iat + 60, proof.until, source.expiry, p.expiresAt, assertChannel());
@@ -168,13 +174,17 @@ function parseBody(text: string) {
   return JSON.parse(text);
 }
 
-async function parseRequest(req: IncomingMessage): Promise<Input> {
+async function parseRequest(req: IncomingMessage, p: Pair, channel: () => number) {
+  const begin = dedicated(p) && req.url === '/work-item/login/begin';
+  const exchange = dedicated(p) && req.url === '/work-item/login/exchange';
   const submit = req.url === submitPath;
-  requireFact(req.method === 'POST' && (submit || req.url === readPath), 400);
+  requireFact(req.method === 'POST' && (begin || exchange || submit || req.url === readPath), 400);
   const allowed = new Set([headers.HTTP2_HEADER_HOST, headers.HTTP2_HEADER_ACCEPT, headers.HTTP2_HEADER_USER_AGENT,
     headers.HTTP2_HEADER_CONNECTION, headers.HTTP2_HEADER_ACCEPT_ENCODING,
     'x-hwi-login-ref', 'content-type', 'content-length']);
   if (submit) allowed.add('idempotency-key');
+  if (begin || exchange) allowed.delete('x-hwi-login-ref');
+  if (exchange) allowed.add('authorization');
   for (let i = 0; i < req.rawHeaders.length; i += 2) {
     requireFact(allowed.delete(req.rawHeaders[i].toLowerCase()), 400);
   }
@@ -183,8 +193,17 @@ async function parseRequest(req: IncomingMessage): Promise<Input> {
     && Number.isInteger(length) && length > 0 && length <= 8192, 400);
   const buffers: Buffer[] = [];
   for await (const chunk of req) buffers.push(chunk);
+  let body: unknown;
   try {
-    const body = parseBody(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(buffers)));
+    body = parseBody(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(buffers)));
+  } catch {
+    throw new WorkItemError(400);
+  }
+  if (dedicated(p)) {
+    if (begin) return beginLogin(p, body, channel);
+    if (exchange) return exchangeLogin(p, body, req.headers.authorization, channel);
+  }
+  try {
     const loginRef = req.headers['x-hwi-login-ref'];
     return submit ? submitRequest.parse({ loginRef, body, idempotencyKey: req.headers['idempotency-key'] })
       : readRequest.parse({ loginRef, body });
@@ -199,15 +218,25 @@ type Transport = { key: string | Buffer; cert: string | Buffer; ca: string | Buf
 // listen/close and the read-only adapters in the same process as PKCE login.
 export function createWorkItemServer(options: Pair & { tls: Transport; evidence: WorkItemEvidence }) {
   const { tls, evidence, ...policy } = options;
-  const pair = Object.freeze(pairing.parse(policy));
+  return buildServer(Object.freeze(pairing.parse(policy)), tls, evidence);
+}
+
+export function createPairedWorkItemServer(options: ClientPolicy & { tls: Transport; evidence: WorkItemEvidence }) {
+  const { tls, evidence, ...policy } = options;
+  return buildServer(dedicatedPolicy(policy), tls, evidence);
+}
+
+function buildServer(pair: Pair, tls: Transport, evidence: WorkItemEvidence) {
   requireFact(env.AUTH_CONTRACT_MODE === 'v1' && pair.expiresAt > now(), 503);
   requireFact(evidence && typeof evidence.withGrant === 'function' && typeof evidence.login === 'function'
     && (!pair.submit || (typeof evidence.interaction === 'function' && typeof evidence.material === 'function')), 503);
   initializeV1TokenIssuer();
   // The reviewed snapshot verifies its manifest and complete audience table.
-  requireFact(getV1RuntimeSnapshot().contractVersion === '1.18.0', 503);
-  requireFact(getV1AudienceDefinitions().some(a => a.audienceId === pair.loginAudience
+  if (!dedicated(pair)) {
+    requireFact(getV1RuntimeSnapshot().contractVersion === '1.18.0', 503);
+    requireFact(getV1AudienceDefinitions().some(a => a.audienceId === pair.loginAudience
     && a.humanAccessEnabled && a.status === 'active' && a.acceptedPrincipalTypes.includes('user')), 503);
+  }
   // Pin adapter functions at installation, before processing any requests.
   const readers = Object.freeze({
     withGrant: evidence.withGrant.bind(evidence), login: evidence.login.bind(evidence),
@@ -238,8 +267,9 @@ export function createWorkItemServer(options: Pair & { tls: Transport; evidence:
     };
     try {
       assertChannel();
-      const input = await parseRequest(req);
-      const result = await issueWorkItem(pair, readers, input, assertChannel);
+      const input = await parseRequest(req, pair, assertChannel);
+      const result = 'body' in input ? await issueWorkItem(pair, readers, input, assertChannel) : input;
+      assertChannel();
       res.end(JSON.stringify(result));
     } catch (error) {
       res.statusCode = error instanceof WorkItemError ? error.status : 503;

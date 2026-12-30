@@ -37,6 +37,7 @@ const forbidden = new Map([
   ['./owner-inquiry.js', "export const resource='agent-core-owner-inquiry-v1',verifyInquiryHolder=stop"],
   ['../../../lib/prisma.js', 'export const prisma=new Proxy({}, {get:stop})'],
   ['../audit.js', 'export const auditLog=stop'],
+  ['../machine-quota.js', 'export const chargeMachine=stop'],
   ['./signer.js', 'export const signV1DirectMachineToken=stop'],
 ])
 const real = new Set(['../secret.js', './contract.js', './grant-migration.js', './errors.js', './scope.js'])

@@ -11,7 +11,8 @@ export function installPair(value: Pair) {
 
 export function pairId(pair: Pair) {
   return hash(JSON.stringify([pair.clientId, pair.loginAudience, pair.domainId, pair.submit,
-    pair.clientCertSha256, pair.expiresAt]));
+    pair.clientCertSha256, pair.expiresAt,
+    ...('loginOrigin' in pair && 'redirectUri' in pair ? [pair.loginOrigin, pair.redirectUri] : [])]));
 }
 
 // Extend only the already atomic session.created audit for this exact pairing.
@@ -19,7 +20,7 @@ export function pairId(pair: Pair) {
 export function loginBinding(client: HumanClient, grant: HumanAudienceGrant | null,
   transactionId: string, expires: number) {
   const p = installation;
-  if (!p || p.expiresAt <= Date.now() / 1000 || p.clientId !== client.clientId
+  if (!p || 'loginOrigin' in p || p.expiresAt <= Date.now() / 1000 || p.clientId !== client.clientId
     || p.loginAudience !== grant?.audienceId || client.clientType !== 'confidential_web'
     || client.clientAuthenticationMethod !== 'client_secret_basic') return undefined;
   return {

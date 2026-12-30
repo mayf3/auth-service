@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { failedTokenParsing, inspectMachineForm, machineIngressInstalled, machineGlobal, failedMachineQuota } from './lib/oauth/machine-quota.js';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -67,7 +68,7 @@ app.use(cors({
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) return callback(null, true);
     // Log rejected origins for debugging
-    console.warn(`[CORS] Rejected origin: ${origin}`);
+    console.warn('[CORS] Rejected origin');
     callback(new Error('CORS origin not allowed'));
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -78,7 +79,9 @@ app.use(cors({
 app.use(express.json());
 app.use(inquiry
   ? express.urlencoded({ extended: false, verify: inquiry.verify })
+  : machineIngressInstalled() ? express.urlencoded({ extended: false, verify: inspectMachineForm })
   : express.urlencoded({ extended: false }));
+app.use(failedTokenParsing);
 
 // OAuth success, error and rate-limit responses must never be cached. This is
 // intentionally before the global limiter so its 429 response has the same rule.
@@ -93,14 +96,14 @@ app.use((req, res, next) => {
 // ─── Rate Limiting ──────────────────────────────────────────────────────
 
 // P0-4: Global rate limiter
-const globalLimiter = rateLimit({
+const globalLimiter = machineGlobal(rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   max: env.RATE_LIMIT_MAX_REQUESTS,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: '请求过于频繁，请稍后再试' },
   skip: (req) => req.path === '/api/health', // Don't rate-limit health checks
-});
+}));
 
 // P0-4: Stricter limiter for auth endpoints (login/register/token-login)
 const authLimiter = rateLimit({
@@ -148,6 +151,7 @@ app.use('/oauth', oauthHumanRouter);
 app.use('/oauth', decisionConfirmationRouter);
 app.use('/oauth', oauthBrowserRouter);
 app.use('/oauth', oauthRouter);
+app.use(failedMachineQuota);
 
 // ─── First-party browser OAuth surface (mobile public OAuth V1) ────────────
 // Verified HTTPS App Link callback transport (CTR-MPO-004).

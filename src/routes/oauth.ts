@@ -1,3 +1,4 @@
+import { bindMachineQuota, completeMachineQuota, machineToken } from '../lib/oauth/machine-quota.js';
 import { bindTraceRequest, traceResource } from '../lib/oauth/v1/trace-channel.js';
 /**
  * POST /oauth/token — Client Credentials Grant
@@ -68,7 +69,7 @@ export function createOAuthRouter(deps?: OAuthRouterDependencies): Router {
     message: { error: 'invalid_client', error_description: 'Too many requests' },
   });
 
-  router.post('/token', tokenLimiter, asyncHandler(async (req, res) => {
+  router.post('/token', machineToken(tokenLimiter), asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Pragma', 'no-cache');
   // ── 1. Validate Content-Type ───────────────────────────────────────────
@@ -151,6 +152,7 @@ export function createOAuthRouter(deps?: OAuthRouterDependencies): Router {
         resource: validatedResource,
         scope: validatedScope,
       };
+      bindMachineQuota(req, tokenParams);
       if (validatedResource === traceResource) {
         if (env.AUTH_CONTRACT_MODE !== 'v1') throw new OAuthHttpError(400, 'invalid_target');
         bindTraceRequest(req, tokenParams);
@@ -158,6 +160,7 @@ export function createOAuthRouter(deps?: OAuthRouterDependencies): Router {
       const result = env.AUTH_CONTRACT_MODE === 'v1'
         ? await doIssueV1DirectToken(tokenParams)
         : await issueToken(tokenParams);
+      completeMachineQuota(req);
       if (env.AUTH_CONTRACT_MODE === 'v1_shadow') {
         await evaluateV1DirectShadow(tokenParams);
       }

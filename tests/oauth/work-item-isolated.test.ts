@@ -79,7 +79,7 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   const tls = identity('server');
   const client = identity('client');
   const { createWorkItemServer } = await import('../../src/routes/work-item.js');
-  const { getV1AudienceDefinitions } = await import('../../src/lib/oauth/v1/contract.js');
+  const { getV1AudienceDefinitions, getV1RuntimeSnapshot } = await import('../../src/lib/oauth/v1/contract.js');
   const { hashClientSecret } = await import('../../src/lib/oauth/secret.js');
   const { beginV1Authorization, completeV1Authorization, exchangeV1AuthorizationCode } =
     await import('../../src/lib/oauth/v1/human-login.js');
@@ -105,7 +105,7 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
     action_digest: hash(JSON.stringify(['hwi/1',domainId,actor.id,'1',option.instanceId,
       option.definitionVersionId,option.visitId,option.activationId,'1',option.transitionId,
       option.effect,null,null,null,null])) };
-  const challenge = entropy();
+  let challenge = entropy();
   let allowed = true, loginRef = '', command = id();
   const evidence = {
     async withGrant(q, issue) {
@@ -122,22 +122,9 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   } satisfies WorkItemEvidence;
   const policy = { tls, clientId, domainId, submit: true, loginAudience, expiresAt,
     clientCertSha256: hash(new X509Certificate(client.cert).raw) };
-  const server = createWorkItemServer({ ...policy, evidence });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => { server.close(); });
-  const address = server.address();
-  assert(address && typeof address === 'object');
-  const endpoint = address.port;
   const codeVerifier = entropy();
-  const auth = await beginV1Authorization({ clientId, redirectUri, audience: loginAudience,
-    state, codeChallenge: pkceS256(codeVerifier), codeChallengeMethod: 'S256' });
-  loginRef = auth.authorization_transaction_id;
-  const result = await completeV1Authorization({ authorizationTransactionId: loginRef, email, password });
-  assert.equal(result.state, state);
-  await exchangeV1AuthorizationCode({ code: result.code, clientId, redirectUri, codeVerifier,
-    clientAuth: { clientId, clientSecret }, requestId: id() });
-
+  const verify = (token: string) => jwt.verify(token, signing.publicKey, { algorithms: ['RS256'] }) as jwt.JwtPayload;
+  let endpoint = 0;
   function post(submit: boolean, extra = {}, data = JSON.stringify(submit ? body : { domainId }), peer = client, destination = endpoint) {
     return new Promise<{ status: number; body: any }>((resolve, reject) => {
       const call = request({ ...peer, host: '127.0.0.1', port: destination, method: 'POST', agent: false,
@@ -152,55 +139,166 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
       call.end(data);
     });
   }
-  const verify = (token: string) => jwt.verify(token, signing.publicKey, { algorithms: ['RS256'] }) as jwt.JwtPayload;
-  assert.equal((await post(false, {}, undefined, tls)).status, 401);
-  assert.equal((await post(false, { 'X-Forwarded-For': 'invalid' })).status, 400);
-  assert.equal((await post(false, { Authorization: 'invalid' })).status, 400);
-  assert.equal((await post(false, {}, '{"domainId":"x","domainId":"'+domainId+'"}')).status, 400);
-  const first = await post(false);
-  assert.equal(first.status, 200);
-  const read = verify(first.body.work_item_attestation);
-  assert.equal(read.scope, 'workflow.work_item.read');
-  assert.equal(read.type, 'work_item_attestation');
-  assert.equal(read.version, 'hwi/1');
-  assert.equal(read.sub, actor.id);
-  assert(!first.body.work_item_confirmation);
-  option.stateVersion++;
-  assert.equal((await post(true)).status, 409);
-  option.stateVersion--;
-  assert.equal((await post(true, {}, JSON.stringify({ ...body, materialLockId: id() }))).status, 409);
-  async function withPeer<T>(run: (destination: number) => Promise<T>) {
-    const child = fork(new URL(import.meta.url), [], {
-      execArgv: ['--import','tsx'], serialization: 'advanced', env: { ...process.env, HWI_TEST_PEER: '1' },
-    });
-    try {
-      const port = Promise.race([once(child, 'message'), once(child, 'exit').then(() => {
-        throw new Error('peer failed');
-      })]);
-      child.send({ policy, option, login: await evidence.login(), interaction: await evidence.interaction() });
-      const [destination] = await port;
-      return await run(destination);
-    } finally {
-      if (child.connected) child.disconnect();
+  if (getV1RuntimeSnapshot().contractVersion === '1.12.0') {
+    // The legacy assembly is limited to the dedicated profile.
+    assert.throws(() => createWorkItemServer({ ...policy, evidence }));
+  } else {
+    const server = createWorkItemServer({ ...policy, evidence });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => { server.close(); });
+    const address = server.address();
+    assert(address && typeof address === 'object');
+    endpoint = address.port;
+    const auth = await beginV1Authorization({ clientId, redirectUri, audience: loginAudience,
+      state, codeChallenge: pkceS256(codeVerifier), codeChallengeMethod: 'S256' });
+    loginRef = auth.authorization_transaction_id;
+    const result = await completeV1Authorization({ authorizationTransactionId: loginRef, email, password });
+    assert.equal(result.state, state);
+    await exchangeV1AuthorizationCode({ code: result.code, clientId, redirectUri, codeVerifier,
+      clientAuth: { clientId, clientSecret }, requestId: id() });
+
+    assert.equal((await post(false, {}, undefined, tls)).status, 401);
+    assert.equal((await post(false, { 'X-Forwarded-For': 'invalid' })).status, 400);
+    assert.equal((await post(false, { Authorization: 'invalid' })).status, 400);
+    assert.equal((await post(false, {}, '{"domainId":"x","domainId":"'+domainId+'"}')).status, 400);
+    const first = await post(false);
+    assert.equal(first.status, 200);
+    const read = verify(first.body.work_item_attestation);
+    assert.equal(read.scope, 'workflow.work_item.read');
+    assert.equal(read.type, 'work_item_attestation');
+    assert.equal(read.version, 'hwi/1');
+    assert.equal(read.sub, actor.id);
+    assert(!first.body.work_item_confirmation);
+    option.stateVersion++;
+    assert.equal((await post(true)).status, 409);
+    option.stateVersion--;
+    assert.equal((await post(true, {}, JSON.stringify({ ...body, materialLockId: id() }))).status, 409);
+    async function withPeer<T>(run: (destination: number) => Promise<T>) {
+      const child = fork(new URL(import.meta.url), [], {
+        execArgv: ['--import','tsx'], serialization: 'advanced', env: { ...process.env, HWI_TEST_PEER: '1' },
+      });
+      try {
+        const port = Promise.race([once(child, 'message'), once(child, 'exit').then(() => {
+          throw new Error('peer failed');
+        })]);
+        child.send({ policy, option, login: await evidence.login(), interaction: await evidence.interaction() });
+        const [destination] = await port;
+        return await run(destination);
+      } finally {
+        if (child.connected) child.disconnect();
+      }
     }
+    const remotePost = (destination: number) => post(true, {}, undefined, client, destination);
+    const both = await withPeer(destination => Promise.all([remotePost(destination), post(true)]));
+    assert.equal(both.filter(r => r.status === 200).length, 1);
+    const receipt = both.find(r => r.status === 200)!.body;
+    const signed = verify(receipt.work_item_confirmation);
+    assert.equal(signed.action_digest, body.action_digest);
+    assert.equal(signed.idempotency_key, command);
+    assert.equal(signed.nbf, signed.iat);
+    assert(signed.exp! - signed.iat! <= 60);
+    assert.equal(verify(receipt.work_item_attestation).scope, 'workflow.work_item.read workflow.work_item.submit');
+    assert.equal((await withPeer(remotePost)).status, 409);
+    command = id();
+    assert.equal((await post(true)).status, 409);
+    assert.equal(await prisma.authSecurityAudit.count({ where: { eventType: 'hwi.confirm' } }), 1);
+    allowed = false;
+    assert.equal((await post(false)).status, 403);
+    allowed = true;
+    await prisma.humanSession.updateMany({ where: { userId: actor.id }, data: { status: 'revoked', revokedAt: new Date(), revocationReason: 'test' } });
+    assert.equal((await post(false)).status, 403);
+    const closed = once(server, 'close');
+    server.close();
+    await closed;
   }
-  const remotePost = (destination: number) => post(true, {}, undefined, client, destination);
-  const both = await withPeer(destination => Promise.all([remotePost(destination), post(true)]));
-  assert.equal(both.filter(r => r.status === 200).length, 1);
-  const receipt = both.find(r => r.status === 200)!.body;
-  const signed = verify(receipt.work_item_confirmation);
-  assert.equal(signed.action_digest, body.action_digest);
-  assert.equal(signed.idempotency_key, command);
-  assert.equal(signed.nbf, signed.iat);
-  assert(signed.exp! - signed.iat! <= 60);
-  assert.equal(verify(receipt.work_item_attestation).scope, 'workflow.work_item.read workflow.work_item.submit');
-  assert.equal((await withPeer(remotePost)).status, 409);
-  command = id();
-  assert.equal((await post(true)).status, 409);
-  assert.equal(await prisma.authSecurityAudit.count({ where: { eventType: 'hwi.confirm' } }), 1);
-  allowed = false;
-  assert.equal((await post(false)).status, 403);
-  allowed = true;
-  await prisma.humanSession.updateMany({ where: { userId: actor.id }, data: { status: 'revoked' } });
-  assert.equal((await post(false)).status, 403);
+  const { createPairedWorkItemServer } = await import('../../src/routes/work-item.js');
+  const { createWorkItemLoginServer } = await import('../../src/routes/work-item-login.js');
+  const { administerWorkItemClient } = await import('../../src/lib/oauth/v1/work-item-client.js');
+  const recipient = getV1AudienceDefinitions().find(a => a.scopeNamespace === 'workflow')!;
+  await prisma.authAudience.create({ data: { ...recipient, acceptedPrincipalTypes: [...recipient.acceptedPrincipalTypes],
+    registeredScopes: [...recipient.registeredScopes] } });
+  const loginOrigin = 'https://127.0.0.1';
+  const paired = { clientId: id(), domainId, submit: true, expiresAt, clientCertSha256: policy.clientCertSha256,
+    loginOrigin, redirectUri: 'https://fixture.invalid/paired' };
+  const passwordProof = entropy();
+  const who = { database: 'postgres', operator: user };
+  const register = { ...who, id: id(), action: 'register', approval: entropy(), policy: paired,
+    credentialVerifier: hashClientSecret(passwordProof) };
+  async function apply(op: object) {
+    const bytes = Buffer.from(JSON.stringify(op));
+    return administerWorkItemClient(bytes, hash(bytes));
+  }
+  assert.equal((await apply(register)).replay, false);
+  assert.equal((await apply(register)).replay, true);
+  await assert.rejects(apply({ ...register, id: id() }));
+  const remote = createPairedWorkItemServer({ ...paired, tls, evidence });
+  const ui = createWorkItemLoginServer(paired, { key: tls.key, cert: tls.cert });
+  t.after(() => { remote.close(); ui.close(); });
+  async function open(listener: typeof remote) {
+    listener.listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    const a = listener.address();
+    assert(a && typeof a !== 'string');
+    return a.port;
+  }
+  const transport = await open(remote);
+  const browser = await open(ui);
+  const secretHeader = 'Basic ' + Buffer.from(paired.clientId + ':' + passwordProof).toString('base64');
+  function send(destination: number, path: string, data?: object, headers = {}) {
+    return new Promise<{ status: number; text: string; cookie?: string; location?: string }>((resolve, reject) => {
+      const secure = destination === transport;
+      const payload = data ? secure ? JSON.stringify(data) : new URLSearchParams(data as Record<string, string>).toString() : '';
+      const req = request({ ...(secure ? client : { ca: client.ca }), agent: false, host: '127.0.0.1',
+        port: destination, path, method: data ? 'POST' : 'GET', headers: { Host: '127.0.0.1',
+          ...(data ? { 'Content-Type': secure ? 'application/json' : 'application/x-www-form-urlencoded',
+            'Content-Length': Buffer.byteLength(payload) } : {}), ...headers } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode!, text, cookie: res.headers['set-cookie']?.[0].split(';')[0],
+          location: res.headers.location }));
+      });
+      req.on('error', reject);
+      req.end(payload);
+    });
+  }
+  const start = await send(transport, '/work-item/login/begin', { state, codeChallenge: pkceS256(codeVerifier) });
+  assert.equal(start.status, 200);
+  const transaction = JSON.parse(start.text).authorization_transaction_id;
+  const form = await send(browser, '/work-item/login?transaction=' + transaction);
+  assert.equal(form.status, 200);
+  const csrf = /name="csrf" value="([a-f0-9]+)"/.exec(form.text)?.[1];
+  assert(csrf && form.cookie);
+  const headers = { Cookie: form.cookie, Origin: loginOrigin };
+  const answer = { transaction, email, password, csrf };
+  assert.equal((await send(browser, '/work-item/login', { ...answer, csrf: entropy() }, headers)).status, 403);
+  const response = await send(browser, '/work-item/login', answer, headers);
+  assert.equal(response.status, 303);
+  const callback = new URL(response.location!);
+  assert.equal(callback.searchParams.get('state'), state);
+  const requestCode = { authorizationTransactionId: transaction, code: callback.searchParams.get('code'), state, codeVerifier };
+  const exchange = (data: object) => send(transport, '/work-item/login/exchange', data, { Authorization: secretHeader });
+  assert.equal((await exchange({ ...requestCode, state: entropy() })).status, 401);
+  const wrongProof = 'Basic ' + Buffer.from(paired.clientId + ':' + entropy()).toString('base64');
+  assert.equal((await send(transport, '/work-item/login/exchange', requestCode, { Authorization: wrongProof })).status, 401);
+  const consumed = await exchange(requestCode);
+  assert.equal(consumed.status, 200);
+  assert.deepEqual(Object.keys(JSON.parse(consumed.text)).sort(), ['expiresAt','loginRef']);
+  loginRef = JSON.parse(consumed.text).loginRef;
+  assert.equal((await exchange(requestCode)).status, 409);
+  const registered = await prisma.humanClient.findUniqueOrThrow({ where: { clientId: paired.clientId } });
+  assert.equal(await prisma.humanAudienceGrant.count({ where: { humanClientId: registered.id } }), 0);
+  assert.equal(await prisma.refreshCredential.count({ where: { humanClientId: registered.id } }), 0);
+  const pairedPost = (submit: boolean) => post(submit, {}, undefined, client, transport);
+  assert.equal((await pairedPost(false)).status, 200);
+  challenge = entropy();
+  const confirmed = await pairedPost(true);
+  assert.equal(confirmed.status, 200);
+  assert.equal(verify(confirmed.body.work_item_confirmation).action_digest, body.action_digest);
+  assert.equal(verify(confirmed.body.work_item_attestation).sub, actor.id);
+  assert.equal((await pairedPost(true)).status, 409);
+  const stop = { ...who, id: id(), action: 'stop', approval: entropy(), policy: paired };
+  assert.equal((await apply(stop)).replay, false);
+  assert.equal((await apply(stop)).replay, true);
+  assert.equal((await pairedPost(false)).status, 403);
 });

@@ -1,0 +1,217 @@
+import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
+import type { IncomingMessage } from 'node:http';
+import { isIP } from 'node:net';
+import { z } from 'zod';
+import { env } from '../../config/env.js';
+import { OAuthHttpError } from '../../utils/http-error.js';
+
+const ingress = z.object({
+  generation: z.number().int().positive().safe(),
+  privateHost: z.string(), publicHost: z.string().regex(/^[a-z0-9.-]+$/),
+  listenAddress: z.string().ip(), listenPort: z.number().int().min(1).max(65535),
+  edgeSha256: z.string().regex(/^[0-9a-f]{64}$/), expiresAt: z.number().int().positive().safe(),
+  onlyIngress: z.literal(true), fixedHost: z.literal(true), singleHop: z.literal(true), loopbackOnly: z.literal(true),
+}).strict();
+export type MachineIngress = z.infer<typeof ingress>;
+type Binding = { proof: MachineIngress; current: () => MachineIngress | undefined };
+let binding: Binding | undefined;
+let latest = 0;
+let lastWarning = 0;
+const loopback = (ip = '') => ip === '::1' || (isIP(ip) === 4 && ip.startsWith('127.'));
+function alarm() {
+  if (Date.now() - lastWarning < 60000) return;
+  lastWarning = Date.now();
+  console.warn('machine ingress unverified; retaining source quotas');
+}
+
+// Called by the trusted installer before importing the HTTP service. No
+// request parameter, forwarding header or environment switch enables this.
+export function installMachineIngress(evidence: MachineIngress, current: Binding['current']) {
+  const proof = Object.freeze(ingress.parse(evidence));
+  const host = isIP(proof.listenAddress) === 6 ? '[' + proof.listenAddress + ']' : proof.listenAddress;
+  if (binding || proof.generation <= latest || typeof current !== 'function'
+    || !loopback(proof.listenAddress) || proof.privateHost !== host + ':' + proof.listenPort
+    || proof.privateHost === proof.publicHost || proof.expiresAt <= Date.now() / 1000
+    || env.AUTH_TRUST_PROXY_HOPS !== 1 || env.AUTH_HTTP_BIND_HOST !== proof.listenAddress
+    || env.PORT !== proof.listenPort) throw new Error('unverified machine ingress');
+  const entry = { proof, current };
+  binding = entry;
+  latest = proof.generation;
+  return () => { if (binding === entry) binding = undefined; };
+}
+
+export function machineIngressInstalled() { return !!binding; }
+const forms = new WeakSet<IncomingMessage>();
+export function inspectMachineForm(req: IncomingMessage, _res: unknown, buf: Buffer) {
+  if (!binding || req.url !== '/oauth/token' || buf.length > 8192) return;
+  const text = buf.toString('latin1');
+  const parts = text.split('&');
+  if (parts.length === 3 && parts.every(v => /^(grant_type|scope|resource)=[A-Za-z0-9_+.%~-]+$/.test(v))
+    && !/%(?![0-9a-f]{2})/i.test(text)) forms.add(req);
+}
+
+function currentBinding() {
+  const b = binding;
+  if (!b) return;
+  const p = b.proof;
+  try {
+    const current = ingress.parse(b.current());
+    if (Date.now() / 1000 >= p.expiresAt || binding !== b
+      || Object.keys(p).some(k => current[k as keyof MachineIngress] !== p[k as keyof MachineIngress])) throw Error();
+  } catch {
+    if (binding === b) binding = undefined;
+    alarm();
+    return;
+  }
+  return b;
+}
+
+function privatePath(req: Request, b: Binding) {
+  const p = b.proof;
+  const socket = req.socket;
+  const fields = req.rawHeaders.filter((_, i) => i % 2 === 0).map(k => k.toLowerCase());
+  const one = (key: string) => fields.filter(x => x === key).length === 1;
+  if (socket.localAddress !== p.listenAddress || socket.localPort !== p.listenPort
+    || !loopback(socket.remoteAddress) || !one('host') || req.headers.host !== p.privateHost
+    || fields.some(k => /^(forwarded$|x-forwarded-|x-real-ip$|proxy-|via$|early-data$)/.test(k))) {
+    if (req.headers.host !== p.publicHost || !one('host') || !one('x-forwarded-for')) alarm();
+    return false;
+  }
+  return currentBinding() === b;
+}
+
+type Window = { end: number; global: number; token: number };
+const usage = new Map<string, Window>();
+let inFlight = 0;
+type Ticket = {
+  req: Request; entry: Binding; source: RequestHandler; token?: RequestHandler;
+  blocked?: 'global' | 'token'; settled?: boolean;
+};
+const deferred = new WeakMap<Request, Ticket>();
+const proofs = new WeakMap<object, Ticket>();
+
+export function machineGlobal(source: RequestHandler): RequestHandler {
+  return (req, res, next) => {
+    if (!latest || req.path !== '/oauth/token') return source(req, res, next);
+    const entry = currentBinding();
+    // The sole public edge sets this Host and overwrites the one-hop IP.
+    // A private request cannot invent an independent IP by adding a header.
+    if (!entry || req.headers['x-forwarded-for'] !== undefined) {
+      const names = req.rawHeaders.filter((_, i) => i % 2 === 0).map(k => k.toLowerCase());
+      if (!entry || !loopback(req.socket.remoteAddress) || req.headers.host !== entry.proof.publicHost
+        || names.filter(n => n === 'host').length !== 1 || names.filter(n => n === 'x-forwarded-for').length !== 1
+        || !isIP(String(req.headers['x-forwarded-for']))) {
+        delete req.headers['x-forwarded-for'];
+        alarm();
+      }
+    }
+    if (entry && req.method === 'POST' && req.originalUrl === '/oauth/token' && forms.delete(req)
+      && req.body?.grant_type === 'client_credentials' && typeof req.body.resource === 'string'
+      && typeof req.body.scope === 'string' && privatePath(req, entry)) {
+      const names = req.rawHeaders.filter((_, i) => i % 2 === 0).map(k => k.toLowerCase());
+      const basic = req.headers.authorization?.match(/^Basic ([A-Za-z0-9+/]+={0,2})$/)?.[1];
+      if (basic && basic.length <= 1024 && names.filter(k => k === 'authorization').length === 1
+        && names.filter(k => k === 'content-type').length === 1 && !names.includes('content-encoding')
+        && /^application\/x-www-form-urlencoded(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')
+        && Buffer.from(basic, 'base64').toString('base64') === basic
+        && /^[A-Za-z0-9_.-]{1,256}:[!-~]{1,512}$/.test(Buffer.from(basic, 'base64').toString('latin1'))) {
+        if (inFlight >= 4) {
+          // Bound expensive private proof work. A busy request still pays
+          // the original two source quotas and never reaches the signer.
+          return source(req, res, err => {
+            if (!err) busy.add(req);
+            next(err);
+          });
+        }
+        inFlight++;
+        deferred.set(req, { req, entry, source });
+        return next();
+      }
+    }
+    return source(req, res, next);
+  };
+}
+// Keep the native two limiters (including their counters) on early parser
+// failure. Discard the raw body/error and never dispatch a grant for it.
+const rejected = new WeakMap<Request, 'cors' | 'body'>();
+export const failedTokenParsing: ErrorRequestHandler = (error, req, _res, next) => {
+  if (req.method !== 'POST' || req.path !== '/oauth/token') return next(error);
+  forms.delete(req);
+  req.body = {};
+  rejected.set(req, error?.message === 'CORS origin not allowed' ? 'cors' : 'body');
+  next();
+};
+
+const busy = new WeakSet<Request>();
+export function machineToken(token: RequestHandler): RequestHandler {
+  return (req, res, next) => {
+    const failure = rejected.get(req);
+    if (failure) {
+      return token(req, res, err => {
+        if (err) return next(err);
+        if (failure === 'cors') res.status(403).json({ message: 'Origin not allowed' });
+        else res.status(500).json({ message: '服务器内部错误' });
+      });
+    }
+    const ticket = deferred.get(req);
+    if (!ticket) {
+      if (busy.delete(req)) return token(req, res, err => next(err ?? new OAuthHttpError(503, 'temporarily_unavailable')));
+      return token(req, res, next);
+    }
+    ticket.token = token;
+    next();
+  };
+}
+
+export function bindMachineQuota(req: Request, params: object) {
+  const ticket = deferred.get(req);
+  if (ticket) proofs.set(params, ticket);
+}
+
+// Synchronous with the native authorization result and signature. No
+// alternative authentication or signing path and no client-supplied key.
+export function chargeMachine(params: { clientId: string }, authenticated: string) {
+  const ticket = proofs.get(params);
+  if (!ticket) return;
+  proofs.delete(params);
+  if (!authenticated || authenticated !== params.clientId || !ticket.token
+    || !privatePath(ticket.req, ticket.entry)) throw new Error('machine authorization changed');
+  const now = Date.now();
+  let window = usage.get(authenticated);
+  if (!window || now >= window.end) {
+    for (const [k, old] of usage) if (now >= old.end) usage.delete(k);
+    window = { end: now + env.RATE_LIMIT_WINDOW_MS, global: 0, token: 0 };
+    usage.set(authenticated, window);
+  }
+  if (++window.global > env.RATE_LIMIT_MAX_REQUESTS) ticket.blocked = 'global';
+  else if (++window.token > env.RATE_LIMIT_LOGIN_MAX_FAILS) ticket.blocked = 'token';
+  if (ticket.blocked) throw new Error('machine quota exhausted');
+  ticket.settled = true;
+}
+
+function release(req: Request) {
+  const ticket = deferred.get(req);
+  if (ticket) {
+    deferred.delete(req);
+    inFlight--;
+  }
+  return ticket;
+}
+export function completeMachineQuota(req: Request) {
+  const ticket = deferred.get(req);
+  if (ticket && !ticket.settled) throw new OAuthHttpError(503, 'temporarily_unavailable');
+  release(req);
+}
+export const failedMachineQuota: ErrorRequestHandler = (error, req, res, next) => {
+  const ticket = release(req);
+  if (!ticket) return next(error);
+  if (ticket.blocked) {
+    res.status(429).json(ticket.blocked === 'global' ? { message: '请求过于频繁，请稍后再试' }
+      : { error: 'invalid_client', error_description: 'Too many requests' });
+    return;
+  }
+  ticket.source(req, res, err => {
+    if (err || !ticket.token) return next(err ?? error);
+    ticket.token(req, res, tokenError => next(tokenError ?? error));
+  });
+};
