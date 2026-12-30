@@ -1,6 +1,12 @@
 ---
 spec_id: AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for this limited pre-cut pairing and authenticated machine quota only"
+accepted_at: "2026-12-30T12:45:54+00:00"
+accepted_proposal_head: d8e935f2242909be696f12472665099dc2df2c5f
+accepted_proposal_sha256: 4908fbe034ae96476c6ba27f7964b44acc546a97ef8e6d4e0f908f96d102d4fa
+acceptance_base: f88c684861491b0baff2811dfb7ca68628501583
+independent_review: "R2 PASS. CTR-MRL-001/002 retain public and indeterminate-origin limits and require bound transport and authenticated client facts. Dedicated work-item pairing only. No deployment, general grant or global cutover."
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts

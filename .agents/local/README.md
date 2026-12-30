@@ -37,10 +37,17 @@ accepted snapshot merged into main
 第二层当前包括：
 
 ```text
-CURRENT_MINIMAL_AUTH_ARCHITECTURE = MINIMAL_AUTH_FOUNDATION_V2
-MINIMAL_AUTH_FOUNDATION_V2_STATUS = accepted
+CURRENT_MINIMAL_AUTH_ARCHITECTURE = MINIMAL_AUTH_FOUNDATION_V3
+MINIMAL_AUTH_FOUNDATION_V3_STATUS = accepted
+MINIMAL_AUTH_FOUNDATION_V2_STATUS = superseded
+MINIMAL_AUTH_FOUNDATION_V2_SUPERSEDED_BY = MINIMAL_AUTH_FOUNDATION_V3
 MINIMAL_AUTH_FOUNDATION_V1_STATUS = superseded
 MINIMAL_AUTH_FOUNDATION_V1_SUPERSEDED_BY = MINIMAL_AUTH_FOUNDATION_V2
+
+MINIMAL_AUTH_FOUNDATION_V3
+  location: docs/contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md
+  supersedes: MINIMAL_AUTH_FOUNDATION_V2 (whole authority)
+  authority delta scope: bounded pre-cut pairing and authenticated quotas only
 
 MINIMAL_AUTH_FOUNDATION_V2
   location: docs/contracts/minimal-auth-v2/MINIMAL_AUTH_FOUNDATION_V2.md
@@ -58,7 +65,7 @@ AUTH_SERVICE_WORKFLOW_AGENT_OBO_V0_FROZEN
   docs/contracts/WORKFLOW_AGENT_OBO_TOKEN_EXCHANGE_V0.md
 ```
 
-`MINIMAL_AUTH_FOUNDATION_V2` 是当前第二层 Minimal Auth Architecture Authority。V1 lifecycle root、modules 与 Contract Bundle `1.3.0` 作为 V2 exact-incorporated 的历史 authority / provenance 保留；V1 旧路径 `docs/contracts/MINIMAL_AUTH_FOUNDATION_V1.md` 只是 compatibility entry，不再是当前或可直接实施的 architecture authority。
+`MINIMAL_AUTH_FOUNDATION_V3` 整体继承 V2，仅对本次专用客户配对与机机限流作受限调整。V1 lifecycle root、modules 与 Contract Bundle `1.3.0` 作为 V2 exact-incorporated 的历史 authority / provenance 保留；V1 旧路径 `docs/contracts/MINIMAL_AUTH_FOUNDATION_V1.md` 只是 compatibility entry，不再是当前或可直接实施的 architecture authority。
 
 相关 V0 frozen Contracts 仍继续治理生产，直到 V2 Activation Record 证明九门全部完成。V2 accepted 不等于 production effective，也不等于 PR #2 implementation authorized；不得通过本地 prose 推断 partial supersession、生产 Grant apply、数据库写入、部署或 production effectiveness。
 
@@ -97,7 +104,7 @@ Implemented state != verified conformance
 
 ```text
 PRODUCT_DIRECTION = NONE_DECLARED
-ARCHITECTURE = docs/contracts/minimal-auth-v2/MINIMAL_AUTH_FOUNDATION_V2.md + exact-incorporated historical V1 provenance + named frozen V0 contracts
+ARCHITECTURE = docs/contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md + incorporated V2 and historical V1 provenance + named frozen V0 contracts
 SPECS = docs/specs/
 INVESTIGATIONS = docs/plans/ | future docs/investigations/ | persistent GitHub Issues/PR records
 CONFORMANCE_REPORTS = docs/audits/ | implementation PR Contract matrix | linked runtime reports

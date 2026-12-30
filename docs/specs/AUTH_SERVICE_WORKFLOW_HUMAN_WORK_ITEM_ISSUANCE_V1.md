@@ -1,6 +1,6 @@
 ---
 spec_id: AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1
-status: accepted
+status: superseded
 accepted_by: "Codex Root as expressly delegated maintainer for dedicated human work items"
 accepted_at: "2026-12-30T09:59:28.533205+00:00"
 accepted_proposal_head: 39df1c9eabb3c66505d510fd8a2416741a46e59a
@@ -19,7 +19,7 @@ governed_by:
   - AUTH_SERVICE_DEVELOPMENT_GOVERNANCE_ADOPTION_V2
 external_authorities: []
 supersedes: []
-superseded_by: null
+superseded_by: AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2
 owners:
   - mayf3
 ---

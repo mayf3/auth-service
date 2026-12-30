@@ -1,6 +1,12 @@
 ---
 spec_id: AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for this limited pre-cut pairing and authenticated machine quota only"
+accepted_at: "2026-12-30T12:45:54+00:00"
+accepted_proposal_head: d8e935f2242909be696f12472665099dc2df2c5f
+accepted_proposal_sha256: 0e289835ac66a72c4c7af88f3a503c4e214ee27246b392dc90fe3fe2ad23165e
+acceptance_base: f88c684861491b0baff2811dfb7ca68628501583
+independent_review: "R2 PASS. CTR-MRL-001/002 retain public and indeterminate-origin limits and require bound transport and authenticated client facts. Dedicated work-item pairing only. No deployment, general grant or global cutover."
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts

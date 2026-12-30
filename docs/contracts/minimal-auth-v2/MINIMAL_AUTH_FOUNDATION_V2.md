@@ -1,6 +1,6 @@
 ---
 authority_id: MINIMAL_AUTH_FOUNDATION_V2
-status: accepted
+status: superseded
 authority_kind: architecture
 owning_repository: mayf3/auth-service
 implementation_authority: contracts
@@ -11,7 +11,7 @@ governed_by: []
 external_authorities: []
 supersedes:
   - MINIMAL_AUTH_FOUNDATION_V1
-superseded_by: null
+superseded_by: MINIMAL_AUTH_FOUNDATION_V3
 owners:
   - mayf3
 ---
@@ -21,9 +21,9 @@ owners:
 ```text
 AUTHORITY_ID = MINIMAL_AUTH_FOUNDATION_V2
 AUTHORITY_KIND = architecture
-AUTHORITY_STATUS = accepted
+AUTHORITY_STATUS = superseded
 SUPERSEDES = MINIMAL_AUTH_FOUNDATION_V1 (whole authority)
-SUPERSEDED_BY = null
+SUPERSEDED_BY = MINIMAL_AUTH_FOUNDATION_V3
 PROPOSED_AT_BASE = cb0b3d37dfb105c763c9c83ebd65483270b21b81
 EVALUATED_BASE = 36a11136745bae7a371d21ba62d9617942c41afa
 PREVIOUS_EVALUATED_BASE = 450a0ecb286cbe5da6e790d3c572fa71218ca9c0

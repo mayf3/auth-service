@@ -1,6 +1,12 @@
 ---
 authority_id: MINIMAL_AUTH_FOUNDATION_V3
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for this limited pre-cut pairing and authenticated machine quota only"
+accepted_at: "2026-12-30T12:45:54+00:00"
+accepted_proposal_head: d8e935f2242909be696f12472665099dc2df2c5f
+accepted_proposal_sha256: 7fbb93605e86eda235df540b9e85b98c727b19f861ba772777f13d7d03a87e5d
+acceptance_base: f88c684861491b0baff2811dfb7ca68628501583
+independent_review: "R2 PASS. CTR-MRL-001/002 retain public and indeterminate-origin limits and require bound transport and authenticated client facts. Dedicated work-item pairing only. No deployment, general grant or global cutover."
 authority_kind: architecture
 owning_repository: mayf3/auth-service
 implementation_authority: contracts

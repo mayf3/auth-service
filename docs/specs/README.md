@@ -30,9 +30,9 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 
 | Spec ID | Kind | Status | Implementation authority | Purpose |
 |---|---|---|---|---|
-| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2.md) | implementation | proposed | contracts only after acceptance on main | 单一专用签收客户及切换前受限装配 |
-| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1.md) | implementation | proposed | contracts only after acceptance on main | 已认证直接机机签发独立限额 |
-| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1.md) | implementation | accepted | contracts on main | 独立真人任务见证与单次确认，限定配对客户，无通用权限或生产授权 |
+| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2.md) | implementation | accepted | contracts on main | 单一专用签收客户及切换前受限装配 |
+| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1.md) | implementation | accepted | contracts on main | 已认证直接机机签发独立限额 |
+| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1.md) | implementation | superseded | historical | 独立真人任务见证与单次确认，限定配对客户，无通用权限或生产授权 |
 | [`AUTH_WORKFLOW_TRACE_ACCESS_V1`](AUTH_WORKFLOW_TRACE_ACCESS_V1.md) | implementation | accepted | contracts on main | Dedicated Workflow Trace audience, direct machine grants and coordinated revocation. No production authority. |
 | [`AUTH_SERVICE_OWNER_INQUIRY_V1`](AUTH_SERVICE_OWNER_INQUIRY_V1.md) | implementation | accepted under explicit owner delegation | contracts only after paired acceptance and main integration | Dedicated Personal SERVICE for one restricted Core owner inquiry. No production authority. |
 | [`AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1`](AUTH_SERVICE_OWNER_INQUIRY_LOCAL_TLS_V1.md) | implementation | accepted under explicit owner delegation | contracts after main integration | Optional private loopback TLS for the dedicated inquiry. No deployment authority. |
@@ -90,13 +90,14 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 治理采用为 forward-only，不批量迁移历史合同。当前 Architecture authority 状态为：
 
 ```text
-MINIMAL_AUTH_FOUNDATION_V3 = proposed / docs/contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md
-MINIMAL_AUTH_FOUNDATION_V2 = accepted / current
+MINIMAL_AUTH_FOUNDATION_V3 = accepted / current / docs/contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md
+MINIMAL_AUTH_FOUNDATION_V2 = superseded / historical
+backlink = MINIMAL_AUTH_FOUNDATION_V3
 MINIMAL_AUTH_FOUNDATION_V1 = superseded / historical
 backlink = MINIMAL_AUTH_FOUNDATION_V2
 ```
 
-- `MINIMAL_AUTH_FOUNDATION_V2`（`docs/contracts/minimal-auth-v2/MINIMAL_AUTH_FOUNDATION_V2.md`）是当前 whole Architecture authority，authority delta 仅限 migration / hard-cut / sequencing；
+- [V3](../contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md) 整体继承 V2，仅允许本轮专用客户配对与机机分桶，保留完整迁移门禁。
 - `MINIMAL_AUTH_FOUNDATION_V1` lifecycle root（`docs/contracts/minimal-auth-v1/README.md`）、modules 与 `contract-bundles/minimal-auth-v1/` Contract Bundle `1.3.0` 作为 V2 exact-incorporated 的历史 authority / provenance 保留，旧路径 `docs/contracts/MINIMAL_AUTH_FOUNDATION_V1.md` 只是 compatibility entry；
 - `docs/contracts/WORKFLOW_RS256_MACHINE_TOKEN_JWKS_V0.md` 与 `docs/contracts/WORKFLOW_AGENT_OBO_TOKEN_EXCHANGE_V0.md` 继续治理生产，直到 V2 Activation Record 证明全部生效门完成。
 
