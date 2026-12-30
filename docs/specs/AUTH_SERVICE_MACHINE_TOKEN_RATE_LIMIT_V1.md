@@ -1,6 +1,6 @@
 ---
 spec_id: AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1
-status: accepted
+status: superseded
 accepted_by: "Codex Root under explicit owner delegation for this limited pre-cut pairing and authenticated machine quota only"
 accepted_at: "2026-12-30T12:45:54+00:00"
 accepted_proposal_head: d8e935f2242909be696f12472665099dc2df2c5f
@@ -15,7 +15,7 @@ scope: [mayf3/auth-service, quota isolation for authenticated direct machine tok
 governed_by: [MINIMAL_AUTH_FOUNDATION_V3, AUTH_SERVICE_MOBILE_PUBLIC_HOSTING_V1, AUTH_SERVICE_DEVELOPMENT_GOVERNANCE_ADOPTION_V2]
 external_authorities: []
 supersedes: []
-superseded_by: null
+superseded_by: AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V2
 owners: [mayf3]
 ---
 

@@ -1,6 +1,12 @@
 ---
 authority_id: MINIMAL_AUTH_FOUNDATION_V4
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for the limited current installation and authenticated machine quota only"
+accepted_at: "2026-12-30T13:46:00+00:00"
+accepted_proposal_head: 8b418b6eb88b04615edea84ed134322fe415abae
+accepted_proposal_sha256: d228f8a29193116726dbb3f45f0520ca69102fae7c3dd0599cc8bf6c47b171e7
+acceptance_base: d1fac73b9c97870ffefdf6cd152fa7ab50b9ba59
+independent_review: "Checker R1 ACCEPT. Preserve both existing machine types and all grants. Require verified exclusive local or verified public ingress. No operation is authorized by this record."
 authority_kind: architecture
 owning_repository: mayf3/auth-service
 implementation_authority: contracts
