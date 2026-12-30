@@ -1,4 +1,4 @@
-import { chargeMachine } from '../machine-quota.js';
+import { chargeMachine, verifiedMachineCredential } from '../machine-quota.js';
 import { verifyTraceGrantReceipt } from './trace-migration.js';
 import { consumeTraceRequest, traceResource } from './trace-channel.js';
 import { resource as inquiryResource, verifyInquiryHolder, type Store } from './owner-inquiry.js';
@@ -116,6 +116,7 @@ export async function authorizeV1DirectToken(
   if (!verifyClientSecret(params.clientSecret, client.secretHash)) {
     invalidClient('credential_invalid');
   }
+  verifiedMachineCredential(params, client.clientId);
   if (!runtimeAudience.acceptedPrincipalTypes.includes(client.principal.principalType)) {
     throw new V1OAuthError('invalid_target', 'audience_profile_not_accepted');
   }
