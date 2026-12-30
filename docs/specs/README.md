@@ -32,7 +32,8 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 |---|---|---|---|---|
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3.md) | implementation | accepted | contracts on main | 单一专用签收客户及切换前受限装配 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2.md) | implementation | superseded | historical | 单一专用签收客户及切换前受限装配 |
-| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V2`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V2.md) | implementation | accepted | contracts on main | 已认证直接机机签发独立限额 |
+| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3.md) | implementation | accepted | contracts on main | 已认证直接机机签发独立限额 |
+| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V2`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V2.md) | implementation | superseded | historical | 已认证直接机机签发独立限额 |
 | [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1.md) | implementation | superseded | historical | 已认证直接机机签发独立限额 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1.md) | implementation | superseded | historical | 独立真人任务见证与单次确认，限定配对客户，无通用权限或生产授权 |
 | [`AUTH_WORKFLOW_TRACE_ACCESS_V1`](AUTH_WORKFLOW_TRACE_ACCESS_V1.md) | implementation | accepted | contracts on main | Dedicated Workflow Trace audience, direct machine grants and coordinated revocation. No production authority. |
@@ -92,7 +93,9 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 治理采用为 forward-only，不批量迁移历史合同。当前 Architecture authority 状态为：
 
 ```text
-MINIMAL_AUTH_FOUNDATION_V4 = accepted / current / docs/contracts/minimal-auth-v4/MINIMAL_AUTH_FOUNDATION_V4.md
+MINIMAL_AUTH_FOUNDATION_V5 = accepted / current / docs/contracts/minimal-auth-v5/MINIMAL_AUTH_FOUNDATION_V5.md
+MINIMAL_AUTH_FOUNDATION_V4 = superseded / historical
+backlink = MINIMAL_AUTH_FOUNDATION_V5
 MINIMAL_AUTH_FOUNDATION_V3 = superseded / historical
 backlink = MINIMAL_AUTH_FOUNDATION_V4
 MINIMAL_AUTH_FOUNDATION_V2 = superseded / historical
@@ -101,6 +104,7 @@ MINIMAL_AUTH_FOUNDATION_V1 = superseded / historical
 backlink = MINIMAL_AUTH_FOUNDATION_V2
 ```
 
+- [V5](../contracts/minimal-auth-v5/MINIMAL_AUTH_FOUNDATION_V5.md) 整体继承 V4，按原生验密结果计量直接机器请求。
 - [V4](../contracts/minimal-auth-v4/MINIMAL_AUTH_FOUNDATION_V4.md) 整体继承 V3，钉住既有运行投影，要求入口证据互斥。
 - [V3](../contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md) 整体继承 V2，仅允许本轮专用客户配对与机机分桶，保留完整迁移门禁。
 - `MINIMAL_AUTH_FOUNDATION_V1` lifecycle root（`docs/contracts/minimal-auth-v1/README.md`）、modules 与 `contract-bundles/minimal-auth-v1/` Contract Bundle `1.3.0` 作为 V2 exact-incorporated 的历史 authority / provenance 保留，旧路径 `docs/contracts/MINIMAL_AUTH_FOUNDATION_V1.md` 只是 compatibility entry；
