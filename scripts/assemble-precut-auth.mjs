@@ -11,7 +11,7 @@ import ts from 'typescript';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const old = 'c21823e18058aa590244c21c2e06c727dd0216d6';
-const base = 'b8e4a53c17f7feb62c9ad70c8fdcedb8eb9bdfcc';
+const base = '5fd095272f7e621dcedeb458b32da5e8f7dd9229';
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 const snapshot = (ref, path) => git(root, 'show', ref + ':' + path);
 const legacy = path => snapshot(old, path);

@@ -66,7 +66,7 @@ export class DirectWindows {
       return false;
     }
     const item = this.row(this.clients, verified, now);
-    if (item.hits.length >= 300) return false;
+    if (item.hits.length >= 1500) return false;
     item.hits.push(now);
     return true;
   }
