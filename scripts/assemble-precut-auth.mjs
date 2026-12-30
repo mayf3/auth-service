@@ -51,8 +51,43 @@ for (const [path, needle, client] of [
 }
 const additions = [
   'src/lib/oauth/machine-quota.ts',
+  'src/lib/oauth/v1/work-item-login.ts',
+  'src/lib/oauth/v1/work-item-client.ts',
+  'src/lib/oauth/v1/work-item-evidence.ts',
+  'src/lib/oauth/v1/work-item-flow.ts',
+  'src/routes/work-item.ts',
+  'src/routes/work-item-login.ts',
+  'src/cli/work-item-client.ts',
+  'prisma/migrations/20261230000100_work_item_confirmation/migration.sql',
 ];
 for (const path of additions) patched.set(path, readFileSync(join(root, path), 'utf8'));
+
+// The old release accepts only this reviewed package for the dedicated
+// pairing. It cannot select a different version at runtime.
+const client = 'src/lib/oauth/v1/work-item-client.ts';
+const pin = "getV1RuntimeSnapshot().contractVersion === '1.18.0'";
+assert.equal(patched.get(client).split(pin).length, 2);
+const bundle = 'contract-bundles/minimal-auth-v1';
+const sourceHash = createHash('sha256');
+for (const name of git(root, 'ls-tree', '-r', '--name-only', old + ':' + bundle).trim().split('\n').sort()) {
+  sourceHash.update(name).update('\0').update(execFileSync('git', ['show', old + ':' + bundle + '/' + name], { cwd: root })).update('\0');
+}
+const sourceDigest = sourceHash.digest('hex');
+assert.equal(sourceDigest, 'b499ac82cfecc34ed181161f1e642c0497f3f780b8c4e7b91af307a55ffb6a80');
+const manifest = JSON.parse(legacy(bundle + '/contract-manifest.json'));
+const registry = JSON.parse(legacy(bundle + '/audience-registry.json'));
+const payload = { formatVersion: 1, contractVersion: manifest.contract_version,
+  reviewedSourceGitCommit: manifest.lifecycle.contract_bundle_freeze.reviewed_source_git_commit,
+  sourceBundleDigest: sourceDigest, manifest, audienceRegistry: registry };
+const runtimeDigest = signature(JSON.stringify(payload));
+assert.equal(runtimeDigest, '131105f186688f6020aa3bae56f551ca1762b2a2cd31c29d07e97e7a4244e212');
+const recipient = r => r.audiences.filter(a => a.scope_namespace === 'workflow').map(a => a.audience_id);
+assert.deepEqual(recipient(registry), recipient(JSON.parse(snapshot(base, bundle + '/audience-registry.json'))));
+assert.equal(manifest.exact_issuer, JSON.parse(snapshot(base, bundle + '/contract-manifest.json')).exact_issuer);
+patched.set(client, patched.get(client).replace(pin,
+  "getV1RuntimeSnapshot().contractVersion === '1.12.0'\n"
+  + "    && getV1RuntimeSnapshot().sourceBundleDigest === '" + sourceDigest + "'\n"
+  + "    && hash(JSON.stringify(getV1RuntimeSnapshot())) === '" + runtimeDigest + "'"));
 
 // Type-check the exact mounted release in memory. Keep every previously
 // deployed route and dependency path, even if absent on the default branch.

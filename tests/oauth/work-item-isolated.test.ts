@@ -105,7 +105,7 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
     action_digest: hash(JSON.stringify(['hwi/1',domainId,actor.id,'1',option.instanceId,
       option.definitionVersionId,option.visitId,option.activationId,'1',option.transitionId,
       option.effect,null,null,null,null])) };
-  const challenge = entropy();
+  let challenge = entropy();
   let allowed = true, loginRef = '', command = id();
   const evidence = {
     async withGrant(q, issue) {
@@ -201,6 +201,93 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   allowed = false;
   assert.equal((await post(false)).status, 403);
   allowed = true;
-  await prisma.humanSession.updateMany({ where: { userId: actor.id }, data: { status: 'revoked' } });
+  await prisma.humanSession.updateMany({ where: { userId: actor.id }, data: { status: 'revoked', revokedAt: new Date(), revocationReason: 'test' } });
   assert.equal((await post(false)).status, 403);
+  const closed = once(server, 'close');
+  server.close();
+  await closed;
+  const { createPairedWorkItemServer } = await import('../../src/routes/work-item.js');
+  const { createWorkItemLoginServer } = await import('../../src/routes/work-item-login.js');
+  const { administerWorkItemClient } = await import('../../src/lib/oauth/v1/work-item-client.js');
+  const recipient = getV1AudienceDefinitions().find(a => a.scopeNamespace === 'workflow')!;
+  await prisma.authAudience.create({ data: { ...recipient, acceptedPrincipalTypes: [...recipient.acceptedPrincipalTypes],
+    registeredScopes: [...recipient.registeredScopes] } });
+  const loginOrigin = 'https://127.0.0.1';
+  const paired = { clientId: id(), domainId, submit: true, expiresAt, clientCertSha256: policy.clientCertSha256,
+    loginOrigin, redirectUri: 'https://fixture.invalid/paired' };
+  const passwordProof = entropy();
+  const who = { database: 'postgres', operator: user };
+  const register = { ...who, id: id(), action: 'register', approval: entropy(), policy: paired,
+    credentialVerifier: hashClientSecret(passwordProof) };
+  async function apply(op: object) {
+    const bytes = Buffer.from(JSON.stringify(op));
+    return administerWorkItemClient(bytes, hash(bytes));
+  }
+  assert.equal((await apply(register)).replay, false);
+  assert.equal((await apply(register)).replay, true);
+  await assert.rejects(apply({ ...register, id: id() }));
+  const remote = createPairedWorkItemServer({ ...paired, tls, evidence });
+  const ui = createWorkItemLoginServer(paired, { key: tls.key, cert: tls.cert });
+  t.after(() => { remote.close(); ui.close(); });
+  async function open(listener: typeof remote) {
+    listener.listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    const a = listener.address();
+    assert(a && typeof a !== 'string');
+    return a.port;
+  }
+  const transport = await open(remote);
+  const browser = await open(ui);
+  const secretHeader = 'Basic ' + Buffer.from(paired.clientId + ':' + passwordProof).toString('base64');
+  function send(destination: number, path: string, data?: object, headers = {}) {
+    return new Promise<{ status: number; text: string; cookie?: string; location?: string }>((resolve, reject) => {
+      const secure = destination === transport;
+      const payload = data ? secure ? JSON.stringify(data) : new URLSearchParams(data as Record<string, string>).toString() : '';
+      const req = request({ ...(secure ? client : { ca: client.ca }), agent: false, host: '127.0.0.1',
+        port: destination, path, method: data ? 'POST' : 'GET', headers: { Host: '127.0.0.1',
+          ...(data ? { 'Content-Type': secure ? 'application/json' : 'application/x-www-form-urlencoded',
+            'Content-Length': Buffer.byteLength(payload) } : {}), ...headers } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode!, text, cookie: res.headers['set-cookie']?.[0].split(';')[0],
+          location: res.headers.location }));
+      });
+      req.on('error', reject);
+      req.end(payload);
+    });
+  }
+  const start = await send(transport, '/work-item/login/begin', { state, codeChallenge: pkceS256(codeVerifier) });
+  assert.equal(start.status, 200);
+  const transaction = JSON.parse(start.text).authorization_transaction_id;
+  const form = await send(browser, '/work-item/login?transaction=' + transaction);
+  assert.equal(form.status, 200);
+  const csrf = /name="csrf" value="([a-f0-9]+)"/.exec(form.text)?.[1];
+  assert(csrf && form.cookie);
+  const headers = { Cookie: form.cookie, Origin: loginOrigin };
+  const answer = { transaction, email, password, csrf };
+  assert.equal((await send(browser, '/work-item/login', { ...answer, csrf: entropy() }, headers)).status, 403);
+  const response = await send(browser, '/work-item/login', answer, headers);
+  assert.equal(response.status, 303);
+  const callback = new URL(response.location!);
+  assert.equal(callback.searchParams.get('state'), state);
+  const requestCode = { authorizationTransactionId: transaction, code: callback.searchParams.get('code'), state, codeVerifier };
+  const exchange = (data: object) => send(transport, '/work-item/login/exchange', data, { Authorization: secretHeader });
+  assert.equal((await exchange({ ...requestCode, state: entropy() })).status, 401);
+  const consumed = await exchange(requestCode);
+  assert.equal(consumed.status, 200);
+  assert.deepEqual(Object.keys(JSON.parse(consumed.text)).sort(), ['expiresAt','loginRef']);
+  loginRef = JSON.parse(consumed.text).loginRef;
+  assert.equal((await exchange(requestCode)).status, 409);
+  const registered = await prisma.humanClient.findUniqueOrThrow({ where: { clientId: paired.clientId } });
+  assert.equal(await prisma.humanAudienceGrant.count({ where: { humanClientId: registered.id } }), 0);
+  assert.equal(await prisma.refreshCredential.count({ where: { humanClientId: registered.id } }), 0);
+  const pairedPost = (submit: boolean) => post(submit, {}, undefined, client, transport);
+  assert.equal((await pairedPost(false)).status, 200);
+  challenge = entropy();
+  assert.equal((await pairedPost(true)).status, 200);
+  assert.equal((await pairedPost(true)).status, 409);
+  const stop = { ...who, id: id(), action: 'stop', approval: entropy(), policy: paired };
+  assert.equal((await apply(stop)).replay, false);
+  assert.equal((await apply(stop)).replay, true);
+  assert.equal((await pairedPost(false)).status, 403);
 });
