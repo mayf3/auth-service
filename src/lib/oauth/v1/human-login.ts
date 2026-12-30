@@ -19,6 +19,7 @@ import {
   type PresentedClientAuth,
   writeHumanSecurityAudit,
 } from './human-support.js';
+import { loginBinding } from './work-item-login.js';
 import { signV1HumanAccessToken } from './signer.js';
 
 const PKCE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
@@ -275,8 +276,16 @@ export async function exchangeV1AuthorizationCode(
         expiresAt: refreshExpiresAt,
       },
     });
+    const signed = signV1HumanAccessToken({
+      userId: code.userId,
+      clientId: code.humanClient.clientId,
+      audience: code.audienceId,
+      maximumExpiresAt: Math.floor(absoluteExpiresAt.getTime() / 1000),
+    });
     await writeHumanSecurityAudit(tx, {
       eventType: 'session.created', result: 'success', requestId: params.requestId,
+      extraDetails: client.version === code.humanClient.version && client.credentialVerifier === code.humanClient.credentialVerifier
+        ? loginBinding(code.humanClient, grant, code.authorizationTransactionId, signed.claims.exp) : undefined,
       userId: code.userId, humanClientId: code.humanClientId,
       clientId: code.humanClient.clientId, sessionId, familyId, credentialId: refresh.id,
     });
@@ -284,12 +293,6 @@ export async function exchangeV1AuthorizationCode(
       eventType: 'refresh.issued', result: 'success', requestId: params.requestId,
       userId: code.userId, humanClientId: code.humanClientId,
       clientId: code.humanClient.clientId, sessionId, familyId, credentialId: refresh.id,
-    });
-    const signed = signV1HumanAccessToken({
-      userId: code.userId,
-      clientId: code.humanClient.clientId,
-      audience: code.audienceId,
-      maximumExpiresAt: Math.floor(absoluteExpiresAt.getTime() / 1000),
     });
     return {
       access_token: signed.token,
