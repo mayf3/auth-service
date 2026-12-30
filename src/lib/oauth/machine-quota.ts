@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import type { IncomingMessage } from 'node:http';
 import { isIP } from 'node:net';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { OAuthHttpError } from '../../utils/http-error.js';
@@ -12,8 +13,19 @@ const ingress = z.object({
   edgeSha256: z.string().regex(/^[0-9a-f]{64}$/), expiresAt: z.number().int().positive().safe(),
   onlyIngress: z.literal(true), fixedHost: z.literal(true), singleHop: z.literal(true), loopbackOnly: z.literal(true),
 }).strict();
+const digest = z.string().regex(/^[0-9a-f]{64}$/).refine(s => !/^0+$/.test(s));
+const privateIngress = ingress.pick({
+  generation: true, privateHost: true, listenAddress: true, listenPort: true,
+  expiresAt: true, loopbackOnly: true,
+}).extend({
+  inventorySha256: digest, closureSha256: digest, approvalSha256: digest, rollbackSha256: digest,
+  exclusive: z.literal(true), noInFlight: z.literal(true), ingressStopped: z.literal(true),
+  restartBlocked: z.literal(true), otherPathsExcluded: z.literal(true),
+}).strict();
 export type MachineIngress = z.infer<typeof ingress>;
-type Binding = { proof: MachineIngress; current: () => MachineIngress | undefined };
+export type PrivateMachineIngress = z.infer<typeof privateIngress>;
+type Proof = MachineIngress | PrivateMachineIngress;
+type Binding = { proof: Proof; current: () => Proof | undefined };
 let binding: Binding | undefined;
 let latest = 0;
 let lastWarning = 0;
@@ -26,18 +38,40 @@ function alarm() {
 
 // Called by the trusted installer before importing the HTTP service. No
 // request parameter, forwarding header or environment switch enables this.
-export function installMachineIngress(evidence: MachineIngress, current: Binding['current']) {
-  const proof = Object.freeze(ingress.parse(evidence));
+export function installMachineIngress(evidence: MachineIngress, current: () => MachineIngress | undefined) {
+  return install(Object.freeze(ingress.parse(evidence)), current);
+}
+
+export function installPrivateMachineIngress(evidence: PrivateMachineIngress, current: () => PrivateMachineIngress | undefined) {
+  return install(Object.freeze(privateIngress.parse(evidence)), current);
+}
+
+function install(proof: Proof, current: Binding['current']) {
   const host = isIP(proof.listenAddress) === 6 ? '[' + proof.listenAddress + ']' : proof.listenAddress;
-  if (binding || proof.generation <= latest || typeof current !== 'function'
+  const isolated = 'exclusive' in proof;
+  if (binding || inFlight || waiting.size || proof.generation <= latest || typeof current !== 'function'
     || !loopback(proof.listenAddress) || proof.privateHost !== host + ':' + proof.listenPort
-    || proof.privateHost === proof.publicHost || proof.expiresAt <= Date.now() / 1000
-    || env.AUTH_TRUST_PROXY_HOPS !== 1 || env.AUTH_HTTP_BIND_HOST !== proof.listenAddress
+    || (!isolated && proof.privateHost === proof.publicHost) || proof.expiresAt <= Date.now() / 1000
+    || env.AUTH_TRUST_PROXY_HOPS !== (isolated ? 0 : 1) || env.AUTH_HTTP_BIND_HOST !== proof.listenAddress
     || env.PORT !== proof.listenPort) throw new Error('unverified machine ingress');
   const entry = { proof, current };
   binding = entry;
   latest = proof.generation;
-  return () => { if (binding === entry) binding = undefined; };
+  if (currentBinding() !== entry) throw new Error('unverified machine ingress');
+  return () => revoke(entry);
+}
+
+function revoke(entry: Binding) {
+  if (binding !== entry) return;
+  binding = undefined;
+  alarm();
+  for (const wake of [...waiting]) wake(true);
+}
+
+// Draining private proofs does not establish that the HTTP server is idle.
+// The installer must also drain the listener before restoring another mode.
+export function machineIngressState() {
+  return { active: !!currentBinding(), inFlight, waiting: waiting.size };
 }
 
 export function machineIngressInstalled() { return !!binding; }
@@ -55,12 +89,10 @@ function currentBinding() {
   if (!b) return;
   const p = b.proof;
   try {
-    const current = ingress.parse(b.current());
-    if (Date.now() / 1000 >= p.expiresAt || binding !== b
-      || Object.keys(p).some(k => current[k as keyof MachineIngress] !== p[k as keyof MachineIngress])) throw Error();
+    const current = ('exclusive' in p ? privateIngress : ingress).parse(b.current());
+    if (Date.now() / 1000 >= p.expiresAt || binding !== b || !isDeepStrictEqual(current, p)) throw Error();
   } catch {
-    if (binding === b) binding = undefined;
-    alarm();
+    revoke(b);
     return;
   }
   return b;
@@ -74,7 +106,7 @@ function privatePath(req: Request, b: Binding) {
   if (socket.localAddress !== p.listenAddress || socket.localPort !== p.listenPort
     || !loopback(socket.remoteAddress) || !one('host') || req.headers.host !== p.privateHost
     || fields.some(k => /^(forwarded$|x-forwarded-|x-real-ip$|proxy-|via$|early-data$)/.test(k))) {
-    if (req.headers.host !== p.publicHost || !one('host') || !one('x-forwarded-for')) alarm();
+    if ('exclusive' in p || req.headers.host !== p.publicHost || !one('host') || !one('x-forwarded-for')) alarm();
     return false;
   }
   return currentBinding() === b;
@@ -83,6 +115,10 @@ function privatePath(req: Request, b: Binding) {
 type Window = { end: number; global: number; token: number };
 const usage = new Map<string, Window>();
 let inFlight = 0;
+const waiting = new Set<(cancel: boolean) => void>();
+const maxConcurrent = 4;
+const maxQueued = 4;
+const maxWaitMs = 750;
 type Ticket = {
   req: Request; entry: Binding; source: RequestHandler; token?: RequestHandler;
   blocked?: 'global' | 'token'; settled?: boolean;
@@ -98,7 +134,7 @@ export function machineGlobal(source: RequestHandler): RequestHandler {
     // A private request cannot invent an independent IP by adding a header.
     if (!entry || req.headers['x-forwarded-for'] !== undefined) {
       const names = req.rawHeaders.filter((_, i) => i % 2 === 0).map(k => k.toLowerCase());
-      if (!entry || !loopback(req.socket.remoteAddress) || req.headers.host !== entry.proof.publicHost
+      if (!entry || 'exclusive' in entry.proof || !loopback(req.socket.remoteAddress) || req.headers.host !== entry.proof.publicHost
         || names.filter(n => n === 'host').length !== 1 || names.filter(n => n === 'x-forwarded-for').length !== 1
         || !isIP(String(req.headers['x-forwarded-for']))) {
         delete req.headers['x-forwarded-for'];
@@ -115,17 +151,30 @@ export function machineGlobal(source: RequestHandler): RequestHandler {
         && /^application\/x-www-form-urlencoded(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')
         && Buffer.from(basic, 'base64').toString('base64') === basic
         && /^[A-Za-z0-9_.-]{1,256}:[!-~]{1,512}$/.test(Buffer.from(basic, 'base64').toString('latin1'))) {
-        if (inFlight >= 4) {
-          // Bound expensive private proof work. A busy request still pays
-          // the original two source quotas and never reaches the signer.
-          return source(req, res, err => {
-            if (!err) busy.add(req);
-            next(err);
-          });
-        }
-        inFlight++;
-        deferred.set(req, { req, entry, source });
-        return next();
+        const reject = () => source(req, res, err => {
+          if (!err) busy.add(req);
+          next(err);
+        });
+        const admit = () => {
+          inFlight++;
+          deferred.set(req, { req, entry, source });
+          next();
+        };
+        if (inFlight < maxConcurrent) return admit();
+        if (waiting.size >= maxQueued) return reject();
+        // Fixed FIFO and absolute wait deadline. A late timer cannot admit
+        // an expired request. Cancellation still pays both source limits.
+        const until = performance.now() + maxWaitMs;
+        const wake = (cancel: boolean) => {
+          if (!waiting.delete(wake)) return;
+          clearTimeout(timer);
+          if (cancel || performance.now() >= until || res.destroyed || req.socket.destroyed
+            || !privatePath(req, entry)) return reject();
+          admit();
+        };
+        const timer = setTimeout(() => wake(true), maxWaitMs);
+        waiting.add(wake);
+        return;
       }
     }
     return source(req, res, next);
@@ -165,7 +214,10 @@ export function machineToken(token: RequestHandler): RequestHandler {
 
 export function bindMachineQuota(req: Request, params: object) {
   const ticket = deferred.get(req);
-  if (ticket) proofs.set(params, ticket);
+  if (ticket) {
+    if (req.socket.destroyed || !privatePath(req, ticket.entry)) throw new OAuthHttpError(503, 'temporarily_unavailable');
+    proofs.set(params, ticket);
+  }
 }
 
 // Synchronous with the native authorization result and signature. No
@@ -174,7 +226,7 @@ export function chargeMachine(params: { clientId: string }, authenticated: strin
   const ticket = proofs.get(params);
   if (!ticket) return;
   proofs.delete(params);
-  if (!authenticated || authenticated !== params.clientId || !ticket.token
+  if (!authenticated || authenticated !== params.clientId || !ticket.token || ticket.req.socket.destroyed
     || !privatePath(ticket.req, ticket.entry)) throw new Error('machine authorization changed');
   const now = Date.now();
   let window = usage.get(authenticated);
@@ -194,6 +246,7 @@ function release(req: Request) {
   if (ticket) {
     deferred.delete(req);
     inFlight--;
+    while (inFlight < maxConcurrent && waiting.size) waiting.values().next().value?.(false);
   }
   return ticket;
 }

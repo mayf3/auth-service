@@ -16,7 +16,7 @@ import {
   type Input, type Pair, type Query, type WorkItemEvidence,
 } from '../lib/oauth/v1/work-item-evidence.js';
 import { beginLogin, exchangeLogin, lockDedicatedSource } from '../lib/oauth/v1/work-item-flow.js';
-import { dedicated, dedicatedPolicy, type ClientPolicy } from '../lib/oauth/v1/work-item-client.js';
+import { assertPairSnapshot, dedicated, dedicatedPolicy, type ClientPolicy } from '../lib/oauth/v1/work-item-client.js';
 import { installPair, pairId } from '../lib/oauth/v1/work-item-login.js';
 
 type Source = { sub: string; stateHash: string; expiry: number };
@@ -105,6 +105,7 @@ async function issueWorkItem(p: Pair, readers: WorkItemEvidence, input: Input, a
         await checkIndexes(tx);
         const source = dedicated(p) ? await lockDedicatedSource(tx, p, q) : await lockSource(tx, p, q);
         const proof = await verifyEvidence(readers, input, q, grant, source.stateHash);
+        if (dedicated(p)) assertPairSnapshot();
         const iat = now();
         const exp = Math.min(iat + 60, proof.until, source.expiry, p.expiresAt, assertChannel());
         requireFact(active && exp > iat);
@@ -149,6 +150,7 @@ async function issueWorkItem(p: Pair, readers: WorkItemEvidence, input: Input, a
     active = false;
   }
   assertChannel();
+  if (dedicated(p)) assertPairSnapshot();
   requireFact(reply, called ? 503 : 403);
   requireFact(expires > now(), 503);
   return reply;

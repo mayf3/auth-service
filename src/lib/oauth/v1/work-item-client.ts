@@ -41,6 +41,13 @@ export function dedicatedPolicy(input: ClientPolicy): Dedicated {
 
 type Tx = Prisma.TransactionClient;
 const registered = 'hwi.client.registered';
+// Order a concurrent recipient change against both registration and issuance.
+async function checkRecipient(tx: Tx, audienceId: string) {
+  await tx.$queryRaw`SELECT audience_id FROM auth_audiences WHERE audience_id=${audienceId} FOR SHARE`;
+  const target = await tx.authAudience.findUnique({ where: { audienceId } });
+  requireFact(target && !findV1AudienceMismatch(recipient(), target));
+}
+
 async function record(tx: Tx) {
   const rows = await tx.authSecurityAudit.findMany({ where: { eventType: registered, result: 'success' }, take: 2 });
   requireFact(rows.length <= 1, 503);
@@ -63,8 +70,7 @@ export async function checkClient(tx: Tx, p: Dedicated) {
     && client.clientAuthenticationMethod === 'client_secret_basic' && client.credentialVerifier
     && hash(client.credentialVerifier) === details.verifier && client.audienceGrants.length === 0
     && client.redirectUris.length === 1 && client.redirectUris[0].redirectUri === p.redirectUri);
-  const target = await tx.authAudience.findUnique({ where: { audienceId: p.loginAudience } });
-  requireFact(target && !findV1AudienceMismatch(recipient(), target));
+  await checkRecipient(tx, p.loginAudience);
   return client;
 }
 
@@ -101,8 +107,7 @@ export async function administerWorkItemClient(bytes: Buffer, approvedDigest: st
     let clientId: string;
     if (cmd.action === 'register') {
       requireFact(!registration && pair.expiresAt > Date.now() / 1000, 409);
-      const target = await tx.authAudience.findUnique({ where: { audienceId: pair.loginAudience } });
-      requireFact(target && !findV1AudienceMismatch(recipient(), target));
+      await checkRecipient(tx, pair.loginAudience);
       requireFact(!await tx.humanClientRedirectUri.findFirst({ where: { redirectUri: pair.redirectUri } })
         && !await tx.machineClient.findUnique({ where: { clientId: pair.clientId } }), 409);
       const client = await tx.humanClient.create({ data: {
@@ -123,6 +128,7 @@ export async function administerWorkItemClient(bytes: Buffer, approvedDigest: st
       await tx.refreshFamily.updateMany({ where: { humanSession: { humanClientId: clientId }, status: 'active' },
         data: { status: 'revoked', revokedAt, revokeReason: 'client_revoked', version: { increment: 1 } } });
     }
+    if (cmd.action === 'register') assertPairSnapshot();
     await tx.authSecurityAudit.create({ data: {
       eventType: event, result: 'success', humanClientId: clientId, requestCorrelationId: cmd.id,
       details: { digest: approvedDigest, approval: cmd.approval, operator: hash(cmd.operator), pair: descriptor,

@@ -1,6 +1,7 @@
 // Build only the reviewed overlay. Default is read-only. --target accepts a
 // disposable clean checkout of the pinned release, never the running service.
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import ts from 'typescript';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const old = 'c21823e18058aa590244c21c2e06c727dd0216d6';
-const base = '7e2c33d1893aad3545988aebfa9fbbcfdbc4acc6';
+const base = '00f45f01ce663a7b096dbae99a940ff147e241ab';
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 const snapshot = (ref, path) => git(root, 'show', ref + ':' + path);
 const legacy = path => snapshot(old, path);
@@ -85,10 +86,50 @@ assert.equal(runtimeDigest, '131105f186688f6020aa3bae56f551ca1762b2a2cd31c29d07e
 const recipient = r => r.audiences.filter(a => a.scope_namespace === 'workflow').map(a => a.audience_id);
 assert.deepEqual(recipient(registry), recipient(JSON.parse(snapshot(base, bundle + '/audience-registry.json'))));
 assert.equal(manifest.exact_issuer, JSON.parse(snapshot(base, bundle + '/contract-manifest.json')).exact_issuer);
-patched.set(client, patched.get(client).replace(pin,
-  "getV1RuntimeSnapshot().contractVersion === '1.12.0'\n"
-  + "    && getV1RuntimeSnapshot().sourceBundleDigest === '" + sourceDigest + "'\n"
-  + "    && hash(JSON.stringify(getV1RuntimeSnapshot())) === '" + runtimeDigest + "'"));
+// Build provenance and installed authority are different invariants. Never
+// write the installed snapshot or carry its private annotation into a build.
+const installed = '95c78a82551536d9d1b8406c3f87bb14c53db53ea8ef943c60071316298bca28';
+function verifyInstallation(path) {
+  try {
+    const item = JSON.parse(readFileSync(path, 'utf8'));
+    const actual = item.payload;
+    if (Object.keys(item).length !== 2 || item.runtimeDigest !== installed ||
+        signature(JSON.stringify(actual)) !== installed) throw Error();
+    const expected = structuredClone(payload);
+    const target = r => r.audiences.filter(a => a.scope_namespace === 'workflow');
+    const [original] = target(expected.audienceRegistry);
+    const [current] = target(actual.audienceRegistry);
+    if (target(expected.audienceRegistry).length !== 1 || target(actual.audienceRegistry).length !== 1
+        || !isDeepStrictEqual(original.accepted_principal_types, ['agent'])
+        || typeof current.notes !== 'string' || current.notes === original.notes) throw Error();
+    original.accepted_principal_types = ['agent', 'service'];
+    original.notes = current.notes;
+    if (!isDeepStrictEqual(actual, expected)) throw Error();
+  } catch {
+    throw Error('unverified installation projection');
+  }
+}
+
+// Enforce the same single installed pin before serving the legacy application
+// and on each pairing check, including after the native loader has cached it.
+const contract = 'src/lib/oauth/v1/contract.ts';
+patched.set(contract, legacy(contract) + `
+export function approvedInstallation(): boolean {
+  try {
+    const snapshot = JSON.parse(fs.readFileSync(snapshotPath(), 'utf8'));
+    const current = verifyRuntimeSnapshot(snapshot);
+    return Object.keys(snapshot).length === 2 && snapshot.runtimeDigest === '${installed}'
+      && current.sourceBundleDigest === '${sourceDigest}' && current.contractVersion === '1.12.0'
+      && crypto.createHash('sha256').update(JSON.stringify(getV1RuntimeSnapshot())).digest('hex') === '${installed}';
+  } catch {
+    return false;
+  }
+}
+`);
+patched.set(client, "import { approvedInstallation } from './contract.js';\n" +
+  patched.get(client).replace(pin, 'approvedInstallation()'));
+patched.set(server, "import { approvedInstallation } from './lib/oauth/v1/contract.js';\n" +
+  "if (!approvedInstallation()) throw new Error('unverified installation projection');\n" + patched.get(server));
 
 // Type-check the exact mounted release in memory. Keep every previously
 // deployed route and dependency path, even if absent on the default branch.
@@ -106,9 +147,16 @@ const errors = ts.getPreEmitDiagnostics(program);
 if (errors.length) throw Error(ts.formatDiagnostics(errors, host));
 const head = git(root, 'rev-parse', 'HEAD').trim();
 git(root, 'merge-base', '--is-ancestor', base, head);
-const [mode, destination, extra] = process.argv.slice(2);
-if (mode) {
-  assert(mode === '--target' && destination && !extra);
+const args = process.argv.slice(2);
+const writing = args[0] === '--target';
+const destination = writing ? args[1] : undefined;
+const verify = writing ? args.slice(2) : args;
+if (args.length) {
+  assert(verify.length === 2 && verify[0] === '--verify-runtime' && verify[1]);
+  verifyInstallation(verify[1]);
+}
+if (writing) {
+  assert(destination);
   const target = realpathSync(destination);
   assert(target !== root && git(target, 'rev-parse', 'HEAD').trim() === old);
   for (const cwd of [target, root]) assert.equal(git(cwd, 'status', '--porcelain').trim(), '');
@@ -128,4 +176,4 @@ if (mode) {
   }
 }
 console.log(JSON.stringify({ source: head, baseline: old, typechecked: sources.size,
-  written: Boolean(mode), changes: Object.fromEntries([...patched].map(([k,v]) => [k,signature(v)])) }));
+  installedVerified: Boolean(args.length), written: writing, changes: Object.fromEntries([...patched].map(([k,v]) => [k,signature(v)])) }));

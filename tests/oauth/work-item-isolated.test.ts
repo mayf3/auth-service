@@ -229,6 +229,14 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
     const bytes = Buffer.from(JSON.stringify(op));
     return administerWorkItemClient(bytes, hash(bytes));
   }
+  if (getV1RuntimeSnapshot().contractVersion === '1.12.0') {
+    // A cached identity cannot stand in for the actual installed projection.
+    const initial = process.cwd();
+    try {
+      process.chdir(cwd);
+      await assert.rejects(apply(register), { status: 503 });
+    } finally { process.chdir(initial); }
+  }
   assert.equal((await apply(register)).replay, false);
   assert.equal((await apply(register)).replay, true);
   await assert.rejects(apply({ ...register, id: id() }));
@@ -291,13 +299,25 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   assert.equal(await prisma.refreshCredential.count({ where: { humanClientId: registered.id } }), 0);
   const pairedPost = (submit: boolean) => post(submit, {}, undefined, client, transport);
   assert.equal((await pairedPost(false)).status, 200);
+  if (getV1RuntimeSnapshot().contractVersion === '1.12.0') {
+    const initial = process.cwd();
+    try {
+      process.chdir(cwd);
+      assert.equal((await pairedPost(false)).status, 503);
+    } finally { process.chdir(initial); }
+  }
   challenge = entropy();
   const confirmed = await pairedPost(true);
   assert.equal(confirmed.status, 200);
   assert.equal(verify(confirmed.body.work_item_confirmation).action_digest, body.action_digest);
   assert.equal(verify(confirmed.body.work_item_attestation).sub, actor.id);
   assert.equal((await pairedPost(true)).status, 409);
+  const target = { audienceId: recipient.audienceId };
+  await prisma.authAudience.update({ where: target, data: { version: 2 } });
+  assert.equal((await pairedPost(false)).status, 403);
+  assert.equal((await prisma.authAudience.findUniqueOrThrow({ where: target })).version, 2);
   const stop = { ...who, id: id(), action: 'stop', approval: entropy(), policy: paired };
+  await prisma.authAudience.update({ where: target, data: { version: 1 } });
   assert.equal((await apply(stop)).replay, false);
   assert.equal((await apply(stop)).replay, true);
   assert.equal((await pairedPost(false)).status, 403);
