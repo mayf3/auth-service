@@ -1,6 +1,12 @@
 ---
 authority_id: MINIMAL_AUTH_FOUNDATION_V5
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for authenticated machine quotas on this installation only"
+accepted_at: "2026-12-30T14:48:16+00:00"
+accepted_proposal_head: 98619a18dc5342d888de47fcaf1cc90e338e1f29
+accepted_proposal_sha256: bb47c4c0e85b15317b7405751eb6c6e44b14ad3c5911ff8ae171ee1260c9bbf6
+acceptance_base: 416d4431f6e52ad15d64ee501629b1cf0494af58
+independent_review: "Checker R2 ACCEPT. Native client verification, fail-only source reservations and a guarded restart window. No production operation authorized."
 authority_kind: architecture
 owning_repository: mayf3/auth-service
 implementation_authority: contracts

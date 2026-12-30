@@ -1,6 +1,12 @@
 ---
 spec_id: AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for authenticated machine quotas on this installation only"
+accepted_at: "2026-12-30T14:48:16+00:00"
+accepted_proposal_head: 98619a18dc5342d888de47fcaf1cc90e338e1f29
+accepted_proposal_sha256: cdf2b61cbeaf538e9da7d7fbfa2613c046d90cdbb66a7041fa9ff78d5a9cd458
+acceptance_base: 416d4431f6e52ad15d64ee501629b1cf0494af58
+independent_review: "Checker R2 ACCEPT. Native client verification, fail-only source reservations and a guarded restart window. No production operation authorized."
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts
