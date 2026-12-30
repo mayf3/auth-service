@@ -1,3 +1,4 @@
+import { chargeMachine } from './machine-quota.js';
 /**
  * Token issuance logic for Client Credentials grant.
  *
@@ -161,6 +162,7 @@ export async function issueToken(params: IssueTokenParams): Promise<TokenResult>
   // 7. Sign token — dispatch by audience.
   //    aud=svc-workflow  → RS256 workflow signer (PR-A)
   //    any other audience → existing HS256 signer (UNCHANGED)
+  chargeMachine(params, client.clientId);
   const DEFAULT_TTL = 600;
   const isWorkflow = params.resource === WORKFLOW_AUDIENCE;
 

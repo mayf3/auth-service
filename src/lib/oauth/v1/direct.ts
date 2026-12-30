@@ -1,3 +1,4 @@
+import { chargeMachine } from '../machine-quota.js';
 import { verifyTraceGrantReceipt } from './trace-migration.js';
 import { consumeTraceRequest, traceResource } from './trace-channel.js';
 import { resource as inquiryResource, verifyInquiryHolder, type Store } from './owner-inquiry.js';
@@ -176,6 +177,7 @@ export async function issueV1DirectToken(
     const stillOpen = consumeTraceRequest(params);
     const authorized = await authorizeV1DirectToken(params, database);
     stillOpen();
+    chargeMachine(params, authorized.clientId);
     const signed = signV1DirectMachineToken(authorized);
     auditLog({
       timestamp: new Date().toISOString(),
