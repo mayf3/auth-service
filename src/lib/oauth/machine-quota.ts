@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import type { IncomingMessage } from 'node:http';
+import { VerifiedDirectQuota, DirectWindows, directTokenPath } from './verified-direct-quota.js';
 import { isIP } from 'node:net';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
@@ -28,6 +29,22 @@ type Proof = MachineIngress | PrivateMachineIngress;
 type Binding = { proof: Proof; current: () => Proof | undefined };
 let binding: Binding | undefined;
 let latest = 0;
+let direct: VerifiedDirectQuota | undefined;
+let serving = false;
+
+// Process-owned selection for the reviewed single-listener installation.
+// An absent or consumed first-boot marker always costs a full cold window.
+export function installVerifiedDirectQuota(firstBoot: boolean) {
+  if (direct || serving || latest || binding || inFlight || waiting.size || env.AUTH_TRUST_PROXY_HOPS !== 1
+    || !loopback(env.AUTH_HTTP_BIND_HOST) || env.AUTH_CONTRACT_MODE !== 'v1') throw new Error('direct quota installation rejected');
+  direct = new VerifiedDirectQuota(new DirectWindows(firstBoot));
+}
+export function verifiedDirectState() { return direct?.state(); }
+// The human router precedes the machine router. Match only requests
+// classified at the original mount, even for equivalent Express paths.
+export function bypassHumanTokenLimiter(req: Request) {
+  return !!direct && (direct.deferred(req) || rejected.has(req));
+}
 let lastWarning = 0;
 const loopback = (ip = '') => ip === '::1' || (isIP(ip) === 4 && ip.startsWith('127.'));
 function alarm() {
@@ -49,7 +66,7 @@ export function installPrivateMachineIngress(evidence: PrivateMachineIngress, cu
 function install(proof: Proof, current: Binding['current']) {
   const host = isIP(proof.listenAddress) === 6 ? '[' + proof.listenAddress + ']' : proof.listenAddress;
   const isolated = 'exclusive' in proof;
-  if (binding || inFlight || waiting.size || proof.generation <= latest || typeof current !== 'function'
+  if (direct || binding || inFlight || waiting.size || proof.generation <= latest || typeof current !== 'function'
     || !loopback(proof.listenAddress) || proof.privateHost !== host + ':' + proof.listenPort
     || (!isolated && proof.privateHost === proof.publicHost) || proof.expiresAt <= Date.now() / 1000
     || env.AUTH_TRUST_PROXY_HOPS !== (isolated ? 0 : 1) || env.AUTH_HTTP_BIND_HOST !== proof.listenAddress
@@ -127,7 +144,9 @@ const deferred = new WeakMap<Request, Ticket>();
 const proofs = new WeakMap<object, Ticket>();
 
 export function machineGlobal(source: RequestHandler): RequestHandler {
+  serving = true;
   return (req, res, next) => {
+    if (direct) return direct.global(source, req, res, next);
     if (!latest || req.path !== '/oauth/token') return source(req, res, next);
     const entry = currentBinding();
     // The sole public edge sets this Host and overwrites the one-hop IP.
@@ -184,7 +203,7 @@ export function machineGlobal(source: RequestHandler): RequestHandler {
 // failure. Discard the raw body/error and never dispatch a grant for it.
 const rejected = new WeakMap<Request, 'cors' | 'body'>();
 export const failedTokenParsing: ErrorRequestHandler = (error, req, _res, next) => {
-  if (req.method !== 'POST' || req.path !== '/oauth/token') return next(error);
+  if (direct ? !directTokenPath(req) : req.method !== 'POST' || req.path !== '/oauth/token') return next(error);
   forms.delete(req);
   req.body = {};
   rejected.set(req, error?.message === 'CORS origin not allowed' ? 'cors' : 'body');
@@ -202,6 +221,7 @@ export function machineToken(token: RequestHandler): RequestHandler {
         else res.status(500).json({ message: '服务器内部错误' });
       });
     }
+    if (direct) return direct.token(token, req, res, next);
     const ticket = deferred.get(req);
     if (!ticket) {
       if (busy.delete(req)) return token(req, res, err => next(err ?? new OAuthHttpError(503, 'temporarily_unavailable')));
@@ -213,6 +233,7 @@ export function machineToken(token: RequestHandler): RequestHandler {
 }
 
 export function bindMachineQuota(req: Request, params: object) {
+  if (direct) return direct.bind(req, params);
   const ticket = deferred.get(req);
   if (ticket) {
     if (req.socket.destroyed || !privatePath(req, ticket.entry)) throw new OAuthHttpError(503, 'temporarily_unavailable');
@@ -222,7 +243,10 @@ export function bindMachineQuota(req: Request, params: object) {
 
 // Synchronous with the native authorization result and signature. No
 // alternative authentication or signing path and no client-supplied key.
-export function chargeMachine(params: { clientId: string }, authenticated: string) {
+export function chargeMachine(params: { clientId: string }, authenticated: string,
+  phase: 'verified' | 'sign' = 'sign') {
+  if (phase === 'verified') return direct?.authenticated(params, authenticated);
+  if (direct) return direct.beforeSign(params, authenticated);
   const ticket = proofs.get(params);
   if (!ticket) return;
   proofs.delete(params);
@@ -251,11 +275,13 @@ function release(req: Request) {
   return ticket;
 }
 export function completeMachineQuota(req: Request) {
+  if (direct) return direct.complete(req);
   const ticket = deferred.get(req);
   if (ticket && !ticket.settled) throw new OAuthHttpError(503, 'temporarily_unavailable');
   release(req);
 }
 export const failedMachineQuota: ErrorRequestHandler = (error, req, res, next) => {
+  if (direct) return direct.fail(error, req, res, next);
   const ticket = release(req);
   if (!ticket) return next(error);
   if (ticket.blocked) {

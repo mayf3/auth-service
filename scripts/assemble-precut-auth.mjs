@@ -11,7 +11,7 @@ import ts from 'typescript';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const old = 'c21823e18058aa590244c21c2e06c727dd0216d6';
-const base = '00f45f01ce663a7b096dbae99a940ff147e241ab';
+const base = 'b8e4a53c17f7feb62c9ad70c8fdcedb8eb9bdfcc';
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 const snapshot = (ref, path) => git(root, 'show', ref + ':' + path);
 const legacy = path => snapshot(old, path);
@@ -26,6 +26,9 @@ function change(path, pairs) {
   patched.set(path, text);
 }
 const imported = file => readFileSync(join(root, file), 'utf8').split('\n').find(l => l.includes('machine-quota.js'));
+const human = 'src/routes/oauth-human.ts';
+change(human, [["    req.path === '/token'\n", "    (req.path === '/token' || bypassHumanTokenLimiter(req))\n"]]);
+patched.set(human, imported(human) + '\n' + patched.get(human));
 const router = 'src/routes/oauth.ts';
 const server = 'src/server.ts';
 change(server, [
@@ -48,11 +51,21 @@ for (const [path, needle, client] of [
   ['src/lib/oauth/v1/direct.ts', '    const signed = signV1DirectMachineToken(authorized);', 'authorized'],
   ['src/lib/oauth/token-issuance.ts', '  const DEFAULT_TTL = 600;', 'client'],
 ]) {
-  change(path, [[needle, needle.match(/^ +/)[0] + 'chargeMachine(params, ' + client + '.clientId);\n' + needle]]);
+  const edits = [[needle, needle.match(/^ +/)[0] + 'chargeMachine(params, ' + client + '.clientId);\n' + needle]];
+  if (client === 'authorized') {
+    const check = '  if (!runtimeAudience.acceptedPrincipalTypes.includes(client.principal.principalType))';
+    const result = '): Promise<V1DirectAuthorization> {';
+    edits.push([result, '  onAuthenticated?: (canonicalId: string) => void,\n' + result]);
+    edits.push([check, '  onAuthenticated?.(client.clientId);\n' + check]);
+    edits.push(['    const authorized = await authorizeV1DirectToken(params, database);',
+      "    const authorized = await authorizeV1DirectToken(params, database, id => chargeMachine(params, id, 'verified'));"]);
+  }
+  change(path, edits);
   patched.set(path, imported(path) + '\n' + patched.get(path));
 }
 const additions = [
   'src/lib/oauth/machine-quota.ts',
+  'src/lib/oauth/verified-direct-quota.ts',
   'src/lib/oauth/v1/work-item-login.ts',
   'src/lib/oauth/v1/work-item-client.ts',
   'src/lib/oauth/v1/work-item-evidence.ts',
@@ -129,7 +142,8 @@ export function approvedInstallation(): boolean {
 patched.set(client, "import { approvedInstallation } from './contract.js';\n" +
   patched.get(client).replace(pin, 'approvedInstallation()'));
 patched.set(server, "import { approvedInstallation } from './lib/oauth/v1/contract.js';\n" +
-  "if (!approvedInstallation()) throw new Error('unverified installation projection');\n" + patched.get(server));
+  "import { verifiedDirectState } from './lib/oauth/machine-quota.js';\n" +
+  "if (!approvedInstallation() || !verifiedDirectState()) throw new Error('unverified installation');\n" + patched.get(server));
 
 // Type-check the exact mounted release in memory. Keep every previously
 // deployed route and dependency path, even if absent on the default branch.

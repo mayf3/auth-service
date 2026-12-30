@@ -90,6 +90,7 @@ function assertPrincipalProfile(principal: DirectPrincipal): void {
 export async function authorizeV1DirectToken(
   params: V1DirectTokenParams,
   database: V1DirectDatabase = prisma as unknown as V1DirectDatabase,
+  onAuthenticated?: (canonicalId: string) => void,
 ): Promise<V1DirectAuthorization> {
   const runtimeAudience = getV1AudienceDefinitions().find(
     (audience) => audience.audienceId === params.resource,
@@ -116,6 +117,7 @@ export async function authorizeV1DirectToken(
   if (!verifyClientSecret(params.clientSecret, client.secretHash)) {
     invalidClient('credential_invalid');
   }
+  onAuthenticated?.(client.clientId);
   if (!runtimeAudience.acceptedPrincipalTypes.includes(client.principal.principalType)) {
     throw new V1OAuthError('invalid_target', 'audience_profile_not_accepted');
   }
@@ -175,7 +177,7 @@ export async function issueV1DirectToken(
 ): Promise<V1DirectTokenResult> {
   try {
     const stillOpen = consumeTraceRequest(params);
-    const authorized = await authorizeV1DirectToken(params, database);
+    const authorized = await authorizeV1DirectToken(params, database, id => chargeMachine(params, id, 'verified'));
     stillOpen();
     chargeMachine(params, authorized.clientId);
     const signed = signV1DirectMachineToken(authorized);
