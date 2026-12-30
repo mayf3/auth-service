@@ -32,7 +32,8 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 |---|---|---|---|---|
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3.md) | implementation | accepted | contracts on main | 单一专用签收客户及切换前受限装配 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2.md) | implementation | superseded | historical | 单一专用签收客户及切换前受限装配 |
-| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3.md) | implementation | accepted | contracts on main | 已认证直接机机签发独立限额 |
+| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V4`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V4.md) | implementation | accepted | contracts on main | 已认证直接机机签发独立限额 |
+| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3.md) | implementation | superseded | historical | 已认证直接机机签发独立限额 |
 | [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V2`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V2.md) | implementation | superseded | historical | 已认证直接机机签发独立限额 |
 | [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1.md) | implementation | superseded | historical | 已认证直接机机签发独立限额 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1.md) | implementation | superseded | historical | 独立真人任务见证与单次确认，限定配对客户，无通用权限或生产授权 |
