@@ -1,6 +1,12 @@
 ---
 spec_id: AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1
-status: proposed
+status: accepted
+accepted_by: "Codex Root as expressly delegated maintainer for dedicated human work items"
+accepted_at: "2026-12-30T09:59:28.533205+00:00"
+accepted_proposal_head: 39df1c9eabb3c66505d510fd8a2416741a46e59a
+independent_review_sha256: 039c112eec11c972878c9bd6c898b82f8c8e00db13a6592ac21407ffe02b61dd
+acceptance_base: 4d3d8693d5004461db24be716defdbc56cdde48e
+acceptance_scope: "Only the dedicated attestation and confirmation contracts after merge to main. No general grants, live client or deployment."
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts
