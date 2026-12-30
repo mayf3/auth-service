@@ -30,6 +30,8 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 
 | Spec ID | Kind | Status | Implementation authority | Purpose |
 |---|---|---|---|---|
+| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2.md) | implementation | proposed | contracts only after acceptance on main | 单一专用签收客户及切换前受限装配 |
+| [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V1.md) | implementation | proposed | contracts only after acceptance on main | 已认证直接机机签发独立限额 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V1.md) | implementation | accepted | contracts on main | 独立真人任务见证与单次确认，限定配对客户，无通用权限或生产授权 |
 | [`AUTH_WORKFLOW_TRACE_ACCESS_V1`](AUTH_WORKFLOW_TRACE_ACCESS_V1.md) | implementation | accepted | contracts on main | Dedicated Workflow Trace audience, direct machine grants and coordinated revocation. No production authority. |
 | [`AUTH_SERVICE_OWNER_INQUIRY_V1`](AUTH_SERVICE_OWNER_INQUIRY_V1.md) | implementation | accepted under explicit owner delegation | contracts only after paired acceptance and main integration | Dedicated Personal SERVICE for one restricted Core owner inquiry. No production authority. |
@@ -88,6 +90,7 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 治理采用为 forward-only，不批量迁移历史合同。当前 Architecture authority 状态为：
 
 ```text
+MINIMAL_AUTH_FOUNDATION_V3 = proposed / docs/contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md
 MINIMAL_AUTH_FOUNDATION_V2 = accepted / current
 MINIMAL_AUTH_FOUNDATION_V1 = superseded / historical
 backlink = MINIMAL_AUTH_FOUNDATION_V2
