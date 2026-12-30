@@ -24,7 +24,7 @@ test('cold restart, monotonic expiry, reservations and clock failures', async ()
   for (const r of held) original.finish(r);
   original.finish(reserve('one'));
   assert.equal(original.reserve('one'), undefined);
-  for (let i = 1; i < 300; i++) assert(original.finish(reserve('two'), 'active'));
+  for (let i = 1; i < 1500; i++) assert(original.finish(reserve('two'), 'active'));
   assert(!original.finish(reserve('two'), 'active'));
   const restored = new DirectWindows(false, () => now);
   assert.throws(() => restored.reserve('one'));
@@ -122,7 +122,7 @@ test('verified clients share neither machine success nor human login quotas', as
   const encoded = body.replace('grant_type', '%67rant_type');
   assert.equal(await call(agent, encoded, '/OAuth/Token/?a=1'), 200);
   assert.equal(await call(service), 200);
-  for (let i = 7; i < 300; i++) assert.equal(await call(agent, body, i < 30 ? '/OAuth/Token/' : '/oauth/token'), 200);
+  for (let i = 7; i < 1500; i++) assert.equal(await call(agent, body, i < 30 ? '/OAuth/Token/' : '/oauth/token'), 200);
   assert.equal(await call(agent, encoded, '/OAuth/Token/'), 429);
   assert.equal(await call(service), 200);
 
