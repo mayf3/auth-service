@@ -15,7 +15,6 @@ const ingress = z.object({
 export type MachineIngress = z.infer<typeof ingress>;
 type Binding = { proof: MachineIngress; current: () => MachineIngress | undefined };
 let binding: Binding | undefined;
-let sourcePolicy: MachineIngress | undefined;
 let latest = 0;
 let lastWarning = 0;
 const loopback = (ip = '') => ip === '::1' || (isIP(ip) === 4 && ip.startsWith('127.'));
@@ -37,7 +36,6 @@ export function installMachineIngress(evidence: MachineIngress, current: Binding
     || env.PORT !== proof.listenPort) throw new Error('unverified machine ingress');
   const entry = { proof, current };
   binding = entry;
-  sourcePolicy = proof;
   latest = proof.generation;
   return () => { if (binding === entry) binding = undefined; };
 }
@@ -52,8 +50,9 @@ export function inspectMachineForm(req: IncomingMessage, _res: unknown, buf: Buf
     && !/%(?![0-9a-f]{2})/i.test(text)) forms.add(req);
 }
 
-function privatePath(req: Request, b: Binding) {
-  if (binding !== b) return false;
+function currentBinding() {
+  const b = binding;
+  if (!b) return;
   const p = b.proof;
   try {
     const current = ingress.parse(b.current());
@@ -62,8 +61,13 @@ function privatePath(req: Request, b: Binding) {
   } catch {
     if (binding === b) binding = undefined;
     alarm();
-    return false;
+    return;
   }
+  return b;
+}
+
+function privatePath(req: Request, b: Binding) {
+  const p = b.proof;
   const socket = req.socket;
   const fields = req.rawHeaders.filter((_, i) => i % 2 === 0).map(k => k.toLowerCase());
   const one = (key: string) => fields.filter(x => x === key).length === 1;
@@ -73,7 +77,7 @@ function privatePath(req: Request, b: Binding) {
     if (req.headers.host !== p.publicHost || !one('host') || !one('x-forwarded-for')) alarm();
     return false;
   }
-  return true;
+  return currentBinding() === b;
 }
 
 type Window = { end: number; global: number; token: number };
@@ -88,12 +92,13 @@ const proofs = new WeakMap<object, Ticket>();
 
 export function machineGlobal(source: RequestHandler): RequestHandler {
   return (req, res, next) => {
-    const entry = binding;
+    if (!latest || req.path !== '/oauth/token') return source(req, res, next);
+    const entry = currentBinding();
     // The sole public edge sets this Host and overwrites the one-hop IP.
     // A private request cannot invent an independent IP by adding a header.
-    if (sourcePolicy && req.originalUrl === '/oauth/token' && req.headers['x-forwarded-for'] !== undefined) {
+    if (!entry || req.headers['x-forwarded-for'] !== undefined) {
       const names = req.rawHeaders.filter((_, i) => i % 2 === 0).map(k => k.toLowerCase());
-      if (!loopback(req.socket.remoteAddress) || req.headers.host !== sourcePolicy.publicHost
+      if (!entry || !loopback(req.socket.remoteAddress) || req.headers.host !== entry.proof.publicHost
         || names.filter(n => n === 'host').length !== 1 || names.filter(n => n === 'x-forwarded-for').length !== 1
         || !isIP(String(req.headers['x-forwarded-for']))) {
         delete req.headers['x-forwarded-for'];
@@ -126,9 +131,28 @@ export function machineGlobal(source: RequestHandler): RequestHandler {
     return source(req, res, next);
   };
 }
+// Keep the native two limiters (including their counters) on early parser
+// failure. Discard the raw body/error and never dispatch a grant for it.
+const rejected = new WeakMap<Request, 'cors' | 'body'>();
+export const failedTokenParsing: ErrorRequestHandler = (error, req, _res, next) => {
+  if (req.method !== 'POST' || req.path !== '/oauth/token') return next(error);
+  forms.delete(req);
+  req.body = {};
+  rejected.set(req, error?.message === 'CORS origin not allowed' ? 'cors' : 'body');
+  next();
+};
+
 const busy = new WeakSet<Request>();
 export function machineToken(token: RequestHandler): RequestHandler {
   return (req, res, next) => {
+    const failure = rejected.get(req);
+    if (failure) {
+      return token(req, res, err => {
+        if (err) return next(err);
+        if (failure === 'cors') res.status(403).json({ message: 'Origin not allowed' });
+        else res.status(500).json({ message: '服务器内部错误' });
+      });
+    }
     const ticket = deferred.get(req);
     if (!ticket) {
       if (busy.delete(req)) return token(req, res, err => next(err ?? new OAuthHttpError(503, 'temporarily_unavailable')));

@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { inspectMachineForm, machineIngressInstalled, machineGlobal, failedMachineQuota } from './lib/oauth/machine-quota.js';
+import { failedTokenParsing, inspectMachineForm, machineIngressInstalled, machineGlobal, failedMachineQuota } from './lib/oauth/machine-quota.js';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -68,7 +68,7 @@ app.use(cors({
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) return callback(null, true);
     // Log rejected origins for debugging
-    console.warn(`[CORS] Rejected origin: ${origin}`);
+    console.warn('[CORS] Rejected origin');
     callback(new Error('CORS origin not allowed'));
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -81,6 +81,7 @@ app.use(inquiry
   ? express.urlencoded({ extended: false, verify: inquiry.verify })
   : machineIngressInstalled() ? express.urlencoded({ extended: false, verify: inspectMachineForm })
   : express.urlencoded({ extended: false }));
+app.use(failedTokenParsing);
 
 // OAuth success, error and rate-limit responses must never be cached. This is
 // intentionally before the global limiter so its 429 response has the same rule.

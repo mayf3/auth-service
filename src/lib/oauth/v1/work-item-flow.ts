@@ -8,7 +8,8 @@ import { issueAuthorizationCodeCredential, parseAuthorizationCode, pkceS256, ver
 import { getV1ContractSettings } from './contract.js';
 import { checkClient, type Dedicated } from './work-item-client.js';
 import { pairId } from './work-item-login.js';
-import { requireFact, type Query } from './work-item-evidence.js';
+import { V1OAuthError } from './errors.js';
+import { WorkItemError, requireFact, type Query } from './work-item-evidence.js';
 
 const transaction = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
 const state = z.string().regex(/^[A-Za-z0-9_-]{32,512}$/);
@@ -94,7 +95,12 @@ export function exchangeLogin(p: Dedicated, body: unknown, header: string | unde
   requireFact(Buffer.from(value).toString('base64') === match[1] && value.startsWith(p.clientId + ':'), 401);
   return prisma.$transaction(async tx => {
     const { client, login } = await readLogin(tx, p, data.authorizationTransactionId);
-    authenticateHumanClient(client, p.clientId, { clientId: p.clientId, clientSecret: value.slice(p.clientId.length + 1) });
+    try {
+      authenticateHumanClient(client, p.clientId, { clientId: p.clientId, clientSecret: value.slice(p.clientId.length + 1) });
+    } catch (error) {
+      if (error instanceof V1OAuthError && error.message === 'invalid_client') throw new WorkItemError(401);
+      throw error;
+    }
     requireFact(login.status === 'authenticated' && login.authenticatedUserId && login.state === data.state
       && pkceS256(data.codeVerifier) === login.codeChallenge, 401);
     const code = await tx.authorizationCode.findUnique({ where: { id: parsed.id }, include: { user: { select: { status: true } } } });

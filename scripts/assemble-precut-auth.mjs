@@ -29,8 +29,9 @@ const router = 'src/routes/oauth.ts';
 const server = 'src/server.ts';
 change(server, [
   ["import 'dotenv/config';", "import 'dotenv/config';\n" + imported(server)],
+  ['console.warn(`[CORS] Rejected origin: ${origin}`);', "console.warn('[CORS] Rejected origin');"],
   ['app.use(express.urlencoded({ extended: false }));',
-    'app.use(machineIngressInstalled() ? express.urlencoded({ extended: false, verify: inspectMachineForm }) : express.urlencoded({ extended: false }));'],
+    'app.use(machineIngressInstalled() ? express.urlencoded({ extended: false, verify: inspectMachineForm }) : express.urlencoded({ extended: false }));\napp.use(failedTokenParsing);'],
   ['const globalLimiter = rateLimit({', 'const globalLimiter = machineGlobal(rateLimit({'],
   ["// Don't rate-limit health checks\n});", "// Don't rate-limit health checks\n}));"],
   ["app.use('/oauth', oauthRouter);", "app.use('/oauth', oauthRouter);\napp.use(failedMachineQuota);"],
