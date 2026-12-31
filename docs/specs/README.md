@@ -30,6 +30,9 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 
 | Spec ID | Kind | Status | Implementation authority | Purpose |
 |---|---|---|---|---|
+| [`AUTH_SERVICE_V1_PRODUCTION_ACTIVATION_V1`](AUTH_SERVICE_V1_PRODUCTION_ACTIVATION_V1.md) | implementation | accepted | contracts on main | 正式激活批次、调用方封闭、九步九门和记录有效性 |
+| [`AUTH_SERVICE_V1_CUT_RUNTIME_V1`](AUTH_SERVICE_V1_CUT_RUNTIME_V1.md) | implementation | accepted | contracts on main | V1 专属制品和 State F 按已知客户 ID 核对 |
+| [`AUTH_SERVICE_WORKFLOW_TRACE_INGRESS_V1`](AUTH_SERVICE_WORKFLOW_TRACE_INGRESS_V1.md) | implementation | accepted | contracts on main | 受控 Workflow Trace 专用通信、停发和撤权 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V4`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V4.md) | implementation | accepted | contracts on main | 已配对工作台限定本人登录与单项签收 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3.md) | implementation | superseded | historical | 单一专用签收客户及切换前受限装配 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2.md) | implementation | superseded | historical | 单一专用签收客户及切换前受限装配 |
