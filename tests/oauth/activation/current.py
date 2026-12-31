@@ -16,6 +16,7 @@ SOURCE = "2142361a805c4f3115e7772bda6b7907842aa37c7f7610162bff449450220f20"
 RUNTIME = "ac2bc8c45ef4ef01eaa319da139133ef2ce7e1f503c931c43243eb4a6db3bd9d"
 V1 = "docs/contracts/minimal-auth-v1/v0-to-v1-migration.md"
 ACTIVATION = "docs/contracts/minimal-auth-v2/activation/"
+RECORD = "MINIMAL_AUTH_FOUNDATION_V2_ACTIVATION_V1.json"
 SUBJECTS = ["docs/specs/AUTH_SERVICE_" + n + "_V1.md" for n in
             ("V1_PRODUCTION_ACTIVATION", "V1_CUT_RUNTIME", "WORKFLOW_TRACE_INGRESS")]
 PINS = [V1, *SUBJECTS, "docs/audits/activation-model.md", "scripts/prepare-minimal-auth-v1.mjs",
@@ -71,6 +72,7 @@ def authorities(head):
         chain.append(dict(revision=rev, sha256=digest))
         child = source.decode()
     require("\nstatus: accepted\n" in child, "missing accepted V2")
+    require(f"ACTIVATION_RECORD_PATH = {ACTIVATION}{RECORD}" in child, "record location drift")
     old = re.findall(r"^([A-Z_]+)=true$", blob(head, V1).decode().split("## 9. ")[1], re.M)
     section = child.split("### CTR-MAFV2-003 ")[1].split("### CTR-MAFV2-004 ")[0]
     require(NAMES == old and re.findall(r"^(\d+)\. `([A-Z_]+)`$", section, re.M)
@@ -83,7 +85,7 @@ def no_activation(paths):
     for p in paths:
         path = p.casefold()
         require(not (path.startswith(ACTIVATION) or
-                     path.endswith("minimal_auth_foundation_v2_activation_v1.json")), "review new record")
+                     Path(path).name == RECORD.casefold()), "review new record")
 
 
 def read_native(head):

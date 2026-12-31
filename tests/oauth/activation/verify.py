@@ -97,7 +97,7 @@ def main(head):
             data["gates"] == [dict(name=n, status="UNVERIFIED") for n in source.NAMES]
             and len(data["authority"]["incorporated"]) == 4, "invalid evidence")
     require(cli("0" * 40, 2)["evidence"] == "INCOMPLETE", "wrong head accepted")
-    for name in (source.ACTIVATION + "proposed.json", "copy/minimal_auth_foundation_v2_activation_v1.JSON"):
+    for name in (source.ACTIVATION + "proposed.json", "copy/" + source.RECORD.swapcase()):
         try:
             source.no_activation([name])
         except ValueError:
