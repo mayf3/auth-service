@@ -13,12 +13,8 @@ import { planTraceChange, type Deployment, type TracePlan } from '../../src/lib/
 import { lab } from './trace-lab.js';
 import { auditMigration, change, persist, provision } from './trace-provision.js';
 import { startDirectory, startIssuer } from './trace-listeners.js';
+import { start } from './trace-start.js';
 
-const start = z.object({
-  op: z.literal('start'), tenantId: label, environmentId: label,
-  resolver: z.literal(true).optional(),
-  signerKeyId: label, publicKey: z.string().max(256).startsWith('-----BEGIN PUBLIC KEY-----'),
-}).strict();
 const closed = z.object({
   tenantId: label, environmentId: label, changeId: uuid, closedEpoch: uuid, closedAt: stamp,
   processes: z.array(z.object({
@@ -42,6 +38,7 @@ const git = (...args: string[]) => execFileSync('git', ['--no-optional-locks', .
 
 async function run() {
   requireTrace(process.argv.length === 2 && [0, 3, 4].every(privatePipe)
+    && (process.env.NODE_ENV === undefined || process.env.NODE_ENV === 'test')
     && !fs.existsSync('.env') && !process.env.DATABASE_URL
     && !Object.keys(process.env).some(k => /^(PG[A-Z]|JWT_|AUTH_|OWNER_INQUIRY_|WORKFLOW_)/.test(k)));
   const parent = process.ppid;
@@ -60,7 +57,7 @@ async function run() {
   requireTrace(key.asymmetricKeyType === 'ed25519');
   const source = git('rev-parse', 'HEAD');
   requireTrace(!git('status', '--porcelain') && git('ls-files', 'tests/isolated/workflow-trace-auth-v1.ts'));
-  const test = lab();
+  const test = lab(parameters.pgLab);
   let issuer: Awaited<ReturnType<typeof startIssuer>> | undefined;
   let directory: Awaited<ReturnType<typeof startDirectory>> | undefined;
   let stopped = false;
@@ -90,7 +87,8 @@ async function run() {
     });
     const identity = initializeAuthContract('v1');
     requireTrace(identity.contractVersion === '1.18.0');
-    const clients = await provision(test, env, () => phase === 'starting' && !issuer && !directory, parameters.resolver);
+    const clients = await provision(test, env, () => phase === 'starting' && !issuer && !directory,
+      parameters.resolver, parameters.profile);
     phase = 'listening';
     issuer = await startIssuer(test, parameters.resolver);
     directory = await startDirectory(test, keys.publicKey, keys.kid, parameters.resolver);

@@ -86,8 +86,16 @@ export async function auditMigration(lab: Lab, env: Deployment, plan: TracePlan,
   return receipt;
 }
 
-export async function provision(lab: Lab, env: Deployment, isSealed: () => boolean, resolver = false) {
+export async function provision(lab: Lab, env: Deployment, isSealed: () => boolean,
+  resolver = false, profile?: 'podcast-five') {
   const fixtures = [...standardFixtures];
+  if (profile !== undefined) {
+    requireTrace(profile === 'podcast-five' && resolver === true);
+    // Fixed synthetic agents only. No caller-supplied identity or grant.
+    for (const [name, alias] of [['assignee3', 'i'], ['assignee4', 'j'], ['assignee5', 'k']]) {
+      fixtures.push([name, alias, [[workflow, [...execute, ...read]]]]);
+    }
+  }
   if (resolver) fixtures.push(['resolver', 'd', [['agent-principal-resolution', ['auth.agent.resolve']]]]);
   const registry = getV1AudienceDefinitions();
   const ids = new Map<string, string>();

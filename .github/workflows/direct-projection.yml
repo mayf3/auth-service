@@ -13,6 +13,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          # ACC-AWTA-008 replays the original and repaired migration from Git.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -30,3 +32,17 @@ jobs:
           use-mathlib-cache: "false"
       - name: Compare synthetic direct grant decisions with Lean
         run: python3 -IB tests/oauth/direct-projection/verify.py
+
+      - name: Check WTI isolated issuance, audience boundaries and revocation
+        run: |
+          set -euo pipefail
+          umask 077
+          npm ci --ignore-scripts --no-audit --no-fund
+          node_modules/.bin/prisma generate
+          node scripts/prepare-minimal-auth-v1.mjs
+          node_modules/.bin/tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck --esModuleInterop tests/isolated/*.ts
+          test -x /usr/lib/postgresql/16/bin/initdb
+          test -z "$(git status --porcelain)"
+          home=$(mktemp -d "$RUNNER_TEMP/wti.XXXXXX")
+          env -i HOME="$home" PATH="/usr/lib/postgresql/16/bin:$PATH" node --import tsx --test --test-concurrency=1 \
+            --test-reporter=./tests/isolated/trace-report.mjs tests/isolated/trace-*.test.ts
