@@ -41,6 +41,7 @@ export function dedicatedPolicy(input: ClientPolicy): Dedicated {
 
 type Tx = Prisma.TransactionClient;
 const registered = 'hwi.client.registered';
+const stopped = 'hwi.client.stopped';
 // Order a concurrent recipient change against both registration and issuance.
 async function checkRecipient(tx: Tx, audienceId: string) {
   await tx.$queryRaw`SELECT audience_id FROM auth_audiences WHERE audience_id=${audienceId} FOR SHARE`;
@@ -48,17 +49,60 @@ async function checkRecipient(tx: Tx, audienceId: string) {
   requireFact(target && !findV1AudienceMismatch(recipient(), target));
 }
 
-async function record(tx: Tx) {
-  const rows = await tx.authSecurityAudit.findMany({ where: { eventType: registered, result: 'success' }, take: 2 });
-  requireFact(rows.length <= 1, 503);
-  return rows[0];
+// A rotation must consume the precise stop of the current registration.
+// Follow audit links, never timestamps. A fork, a gap or an orphan fails closed.
+async function history(tx: Tx) {
+  const rows = await tx.authSecurityAudit.findMany({
+    where: { eventType: { in: [registered, stopped] }, result: 'success' },
+    select: { eventType: true, humanClientId: true, requestCorrelationId: true, details: true },
+  });
+  const starts = new Map<string, typeof rows[number]>();
+  const ends = new Map<string, typeof rows[number]>();
+  const customers = new Set<string>();
+  const commands = new Set<string>();
+  const verifiers = new Set<string>();
+  for (const row of rows) {
+    const { humanClientId: client, requestCorrelationId: id } = row;
+    requireFact(client && id && !commands.has(id), 503);
+    commands.add(id);
+    if (row.eventType === registered) {
+      const details = row.details as Record<string, unknown>;
+      const parent = details?.previousStop === undefined ? '' : details.previousStop;
+      requireFact(typeof parent === 'string' && !starts.has(parent) && !customers.has(client)
+        && typeof details?.verifier === 'string' && !verifiers.has(details.verifier), 503);
+      starts.set(parent, row);
+      customers.add(client);
+      verifiers.add(details.verifier);
+    } else {
+      requireFact(!ends.has(client), 503);
+      ends.set(client, row);
+    }
+  }
+  let key = '';
+  let registration = starts.get(key);
+  let stop;
+  while (registration) {
+    starts.delete(key);
+    const client = registration.humanClientId!;
+    stop = ends.get(client);
+    if (!stop) break;
+    ends.delete(client);
+    const pair = (registration.details as Record<string, unknown>).pair;
+    requireFact(typeof pair === 'string' && (stop.details as Record<string, unknown>)?.pair === pair, 503);
+    key = stop.requestCorrelationId!;
+    if (!starts.has(key)) break;
+    registration = starts.get(key);
+  }
+  requireFact(!starts.size && !ends.size, 503);
+  return { registration, stop, verifiers };
 }
 
 // The parent row lock also orders a concurrent FK insert (grant/redirect)
 // and the credential or version changes against this transaction.
 export async function checkClient(tx: Tx, p: Dedicated) {
   requireFact(p.expiresAt > Date.now() / 1000);
-  const registration = await record(tx);
+  const { registration, stop } = await history(tx);
+  requireFact(!stop);
   const details = registration?.details as Record<string, unknown> | undefined;
   requireFact(details?.pair === pairId(p) && registration?.humanClientId);
   await tx.$queryRaw`SELECT id FROM human_clients WHERE id=${registration.humanClientId}::uuid FOR UPDATE`;
@@ -78,8 +122,11 @@ const operation = z.object({
   id: z.string().uuid(), approval: z.string().regex(/^[a-f0-9]{64}$/),
   database: z.string().min(1), operator: z.string().min(1), policy,
 }).strict();
+const credentialVerifier = z.string().regex(/^[a-f0-9]{32}:[a-f0-9]{128}$/);
 const command = z.discriminatedUnion('action', [
-  operation.extend({ action: z.literal('register'), credentialVerifier: z.string().regex(/^[a-f0-9]{32}:[a-f0-9]{128}$/) }),
+  operation.extend({ action: z.literal('register'), credentialVerifier }),
+  operation.extend({ action: z.literal('rotate'), credentialVerifier,
+    previousStop: z.string().uuid(), previousPolicy: policy }),
   operation.extend({ action: z.literal('stop') }),
 ]);
 
@@ -97,16 +144,38 @@ export async function administerWorkItemClient(bytes: Buffer, approvedDigest: st
     requireFact(caller?.eligible && caller.db === cmd.database && caller.actor === cmd.operator);
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('hwi.client'))::text`;
     const old = await tx.authSecurityAudit.findMany({ where: { requestCorrelationId: cmd.id }, take: 2 });
-    const event = cmd.action === 'register' ? registered : 'hwi.client.stopped';
+    const event = cmd.action === 'stop' ? stopped : registered;
     if (old.length) {
       requireFact(old.length === 1 && old[0].eventType === event
         && (old[0].details as Record<string, unknown>)?.digest === approvedDigest, 409);
       return { event, id: cmd.id, replay: true };
     }
-    const registration = await record(tx);
+    const { registration, stop, verifiers } = await history(tx);
     let clientId: string;
-    if (cmd.action === 'register') {
-      requireFact(!registration && pair.expiresAt > Date.now() / 1000, 409);
+    if (cmd.action !== 'stop') {
+      if (cmd.action === 'register') requireFact(!registration, 409);
+      else {
+        const prior = dedicatedPolicy(cmd.previousPolicy);
+        requireFact(registration?.humanClientId && stop?.requestCorrelationId === cmd.previousStop
+          && (registration.details as Record<string, unknown>).pair === pairId(prior)
+          && prior.clientId !== pair.clientId && prior.clientCertSha256 !== pair.clientCertSha256
+          && prior.redirectUri !== pair.redirectUri && prior.loginOrigin === pair.loginOrigin
+          && prior.domainId === pair.domainId && prior.submit === pair.submit
+          && prior.expiresAt >= pair.expiresAt && !verifiers.has(hash(cmd.credentialVerifier)), 409);
+        const previousId = registration.humanClientId;
+        await tx.$queryRaw`SELECT id FROM human_clients WHERE id=${previousId}::uuid FOR UPDATE`;
+        const previous = await tx.humanClient.findUnique({ where: { id: previousId },
+          include: { redirectUris: true, audienceGrants: true } });
+        requireFact(previous && previous.clientId === prior.clientId && previous.version === 2
+          && previous.status === 'revoked' && previous.revokedAt && !previous.audienceGrants.length
+          && previous.redirectUris.length === 1 && previous.redirectUris[0].redirectUri === prior.redirectUri
+          && previous.credentialVerifier && hash(previous.credentialVerifier) ===
+            (registration.details as Record<string, unknown>).verifier
+          && !await tx.humanSession.findFirst({ where: { humanClientId: previousId, status: 'active' } })
+          && !await tx.refreshFamily.findFirst({ where: { humanSession: { humanClientId: previousId },
+            status: 'active' } }), 409);
+      }
+      requireFact(pair.expiresAt > Date.now() / 1000, 409);
       await checkRecipient(tx, pair.loginAudience);
       requireFact(!await tx.humanClientRedirectUri.findFirst({ where: { redirectUri: pair.redirectUri } })
         && !await tx.machineClient.findUnique({ where: { clientId: pair.clientId } }), 409);
@@ -116,7 +185,7 @@ export async function administerWorkItemClient(bytes: Buffer, approvedDigest: st
       } });
       clientId = client.id;
     } else {
-      requireFact(registration?.humanClientId
+      requireFact(!stop && registration?.humanClientId
         && (registration.details as Record<string, unknown>)?.pair === descriptor);
       clientId = registration.humanClientId;
       const revokedAt = new Date();
@@ -128,11 +197,12 @@ export async function administerWorkItemClient(bytes: Buffer, approvedDigest: st
       await tx.refreshFamily.updateMany({ where: { humanSession: { humanClientId: clientId }, status: 'active' },
         data: { status: 'revoked', revokedAt, revokeReason: 'client_revoked', version: { increment: 1 } } });
     }
-    if (cmd.action === 'register') assertPairSnapshot();
+    if (cmd.action !== 'stop') assertPairSnapshot();
     await tx.authSecurityAudit.create({ data: {
       eventType: event, result: 'success', humanClientId: clientId, requestCorrelationId: cmd.id,
       details: { digest: approvedDigest, approval: cmd.approval, operator: hash(cmd.operator), pair: descriptor,
-        ...(cmd.action === 'register' ? { verifier: hash(cmd.credentialVerifier) } : {}) },
+        ...(cmd.action === 'stop' ? {} : { verifier: hash(cmd.credentialVerifier) }),
+        ...(cmd.action === 'rotate' ? { previousStop: cmd.previousStop } : {}) },
     } });
     return { event, id: cmd.id, replay: false };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

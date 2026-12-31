@@ -47,6 +47,8 @@ export function createWorkItemLoginServer(policy: ClientPolicy, tls: { cert: Buf
     const { transaction } = z.object({ transaction: z.string().uuid() }).strict().parse(req.query);
     validateLogin(p, transaction).then(() => {
       const cookie = randomBytes(32).toString('hex');
+      // Preserve Origin on the same-origin form POST without disclosing the transaction URL.
+      res.setHeader('Referrer-Policy', 'strict-origin');
       res.setHeader('Set-Cookie', '__Host-hwi=' + cookie + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=300');
       res.type('html').send(`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>登录并返回待办</title><main><h1>登录并返回待办</h1><p>登录后请在原页面查看并选择。此处不会提交决定。</p>
