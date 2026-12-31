@@ -250,11 +250,11 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
     assert(a && typeof a !== 'string');
     return a.port;
   }
-  const transport = await open(remote);
+  let transport = await open(remote);
   const browser = await open(ui);
   const secretHeader = 'Basic ' + Buffer.from(paired.clientId + ':' + passwordProof).toString('base64');
   function send(destination: number, path: string, data?: object, headers = {}) {
-    return new Promise<{ status: number; text: string; cookie?: string; location?: string; referrer?: string }>((resolve, reject) => {
+    return new Promise<{ status: number; text: string; cookie?: string; location?: string; referrer?: string | string[] }>((resolve, reject) => {
       const secure = destination === transport;
       const payload = data ? secure ? JSON.stringify(data) : new URLSearchParams(data as Record<string, string>).toString() : '';
       const req = request({ ...(secure ? client : { ca: client.ca }), agent: false, host: '127.0.0.1',
@@ -320,6 +320,121 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   assert.equal((await prisma.authAudience.findUniqueOrThrow({ where: target })).version, 2);
   const stop = { ...who, id: id(), action: 'stop', approval: entropy(), policy: paired };
   await prisma.authAudience.update({ where: target, data: { version: 1 } });
+  // The registered deployment can select the owner channel instead of the
+  // browser. Closing the original listener must precede the replacement.
+  const startPath = '/work-item/login/begin';
+  const ownerPath = '/work-item/login/owner';
+  const startOwner = () => send(transport, startPath, { state, codeChallenge: pkceS256(codeVerifier) });
+  const ownerLogin = (data: object, auth = secretHeader) =>
+    send(transport, ownerPath, data, { Authorization: auth });
+  const unbound = JSON.parse((await startOwner()).text).authorization_transaction_id;
+  const unboundData = { authorizationTransactionId: unbound, state, codeVerifier };
+  assert.equal((await ownerLogin(unboundData)).status, 400);
+  const closed = once(remote, 'close');
+  remote.close();
+  await closed;
+  const material = { entityId: 'item_a', revision: '1', sha256: hash(id()) };
+  const boundOption = { ...option, ...material };
+  const { activationId, instanceId, definitionVersionId, visitId, stateVersion, transitionId } = option;
+  const materialLockId = id();
+  const action_digest = hash(JSON.stringify(['hwi/1',domainId,actor.id,'1',instanceId,
+    definitionVersionId,visitId,activationId,'1',transitionId,option.effect,...Object.values(material),null]));
+  let consent = false;
+  const pairedEvidence: WorkItemEvidence = {
+    ...evidence,
+    async withGrant(q, issue) {
+      if (allowed) await issue({ ...q, allowed: true, grant_epoch: 1, expiresAt, option: boundOption });
+    },
+    async interaction() {
+      assert(consent);
+      return { ...await evidence.interaction(), action_digest };
+    },
+    async material() {
+      return { activationId, domainId, ...material, materialLockId, action_digest,
+        idempotencyKey: command, state: 'held_until_reconciled' as const };
+    },
+  };
+  const challenges = new Set<string>();
+  let change: Record<string, unknown> = { sessionBound: false };
+  let scopeChecks = 0;
+  const provider: NonNullable<Parameters<typeof createPairedWorkItemServer>[0]['owner']> = {
+    subject: actor.id, item: { activationId, instanceId, definitionVersionId, visitId, stateVersion, ...material },
+    installationSha256: hash(id()),
+    async verify(q) {
+      assert(!challenges.has(q.challenge));
+      challenges.add(q.challenge);
+      assert.equal(q.stateSha256, hash(state));
+      assert.equal(q.sub, actor.id);
+      assert.equal(q.instanceId, instanceId);
+      assert.equal(q.activationId, activationId);
+      assert.equal(q.clientId, paired.clientId);
+      assert.equal(q.domainId, domainId);
+      scopeChecks++;
+      return { ...q, sessionBound: true, expiresAt: Math.floor(Date.now()/1000) + 55, ...change };
+    },
+  };
+  const opts = { ...paired, tls, evidence: pairedEvidence };
+  assert.throws(() => createPairedWorkItemServer({ ...opts, owner: undefined }));
+  const ownerServer = createPairedWorkItemServer({ ...opts, owner: provider });
+  t.after(() => { ownerServer.close(); });
+  transport = await open(ownerServer);
+  assert.notEqual((await ownerLogin(unboundData)).status, 200);
+  assert.equal((await exchange(requestCode)).status, 400);
+  assert.equal((await pairedPost(false)).status, 403);
+  const ownerTx = JSON.parse((await startOwner()).text).authorization_transaction_id;
+  const input = { authorizationTransactionId: ownerTx, state, codeVerifier };
+  assert.notEqual((await send(browser, '/work-item/login?transaction=' + ownerTx)).status, 200);
+  assert.equal((await ownerLogin({ ...input, sub: actor.id })).status, 400);
+  assert.equal((await ownerLogin(input, wrongProof)).status, 401);
+  assert.equal((await ownerLogin({ ...input, codeVerifier: entropy() })).status, 401);
+  assert.equal((await ownerLogin({ ...input, state: entropy() })).status, 401);
+  assert.equal(scopeChecks, 0);
+  const sessions = () => prisma.humanSession.count({ where: { humanClientId: registered.id } });
+  const before = await sessions();
+  for (change of [{ sessionBound: false }, { challenge: entropy() }, { purpose: 'submit' },
+    { loginRef: id() }, { sub: id() }, { clientId: id() }, { instanceId: id() },
+    { domainId: id() }, { activationId: id() }, { stateSha256: entropy() },
+    { expiresAt: 1 }, { expiresAt: expiresAt + 600 }, { untrusted: true }]) {
+    assert.equal((await ownerLogin(input)).status, 401);
+  }
+  assert.equal(await sessions(), before);
+  change = {};
+  const logins = await Promise.all([ownerLogin(input),ownerLogin(input)]);
+  assert.equal(logins.filter(x => x.status === 200).length, 1);
+  const ownerReply = JSON.parse(logins.find(x => x.status === 200)!.text);
+  assert.deepEqual(Object.keys(ownerReply).sort(), ['expiresAt','loginRef']);
+  assert.equal(ownerReply.loginRef, ownerTx);
+  assert(ownerReply.expiresAt <= Math.min(expiresAt, Math.floor(Date.now()/1000) + 300));
+  assert.equal(await sessions(), before + 1);
+  assert.equal(await prisma.authorizationCode.count({ where: { authorizationTransactionId: ownerTx } }), 0);
+  assert.equal(await prisma.refreshCredential.count({ where: { humanClientId: registered.id } }), 0);
+  assert.equal((await ownerLogin(input)).status, 409);
+  loginRef = ownerTx;
+  change = { sessionBound: false };
+  assert.equal((await pairedPost(false)).status, 401);
+  change = {};
+  const total = () => prisma.authSecurityAudit.count({ where: { eventType: 'hwi.confirm' } });
+  const priorCount = await total();
+  assert.equal((await pairedPost(false)).status, 200);
+  assert.equal(await total(), priorCount);
+  command = id();
+  challenge = entropy();
+  const submitOwner = () => post(true, {}, JSON.stringify({ ...body, materialLockId, action_digest }), client, transport);
+  assert.notEqual((await submitOwner()).status, 200);
+  consent = true;
+  boundOption.sha256 = hash(id());
+  assert.equal((await submitOwner()).status, 403);
+  boundOption.sha256 = material.sha256;
+  change = { purpose: 'read' };
+  assert.equal((await submitOwner()).status, 401);
+  change = {};
+  assert.equal(await total(), priorCount);
+  const accepted = await submitOwner();
+  assert.equal(accepted.status, 200);
+  assert.equal(verify(accepted.body.work_item_confirmation).action_digest, action_digest);
+  assert.equal((await submitOwner()).status, 409);
+  assert.equal(await total(), priorCount + 1);
+  assert.equal((await pairedPost(false)).status, 200);
   const replacement = () => ({ ...register, action: 'rotate', id: id(), approval: entropy(),
     policy: { ...paired, clientId: id(), clientCertSha256: entropy(), redirectUri: paired.redirectUri + '/' + id() },
     previousPolicy: paired, previousStop: stop.id, credentialVerifier: hashClientSecret(entropy()) });

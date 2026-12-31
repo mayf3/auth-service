@@ -15,7 +15,7 @@ import {
   hash, pairing, readRequest, requireFact, submitRequest, verifyEvidence, WorkItemError,
   type Input, type Pair, type Query, type WorkItemEvidence,
 } from '../lib/oauth/v1/work-item-evidence.js';
-import { beginLogin, exchangeLogin, lockDedicatedSource } from '../lib/oauth/v1/work-item-flow.js';
+import { beginLogin, exchangeLogin, lockDedicatedSource, pinOwner, type OwnerProvider, type PinnedOwner } from '../lib/oauth/v1/work-item-flow.js';
 import { assertPairSnapshot, dedicated, dedicatedPolicy, type ClientPolicy } from '../lib/oauth/v1/work-item-client.js';
 import { installPair, pairId } from '../lib/oauth/v1/work-item-login.js';
 
@@ -75,7 +75,7 @@ function sign(claims: object) {
 
 // Invoked only by the dedicated TLS handler. No token or response leaves the
 // callback until both the grant holder and the local audit transaction finish.
-async function issueWorkItem(p: Pair, readers: WorkItemEvidence, input: Input, assertChannel: () => number) {
+async function issueWorkItem(p: Pair, readers: WorkItemEvidence, input: Input, assertChannel: () => number, owner?: PinnedOwner) {
   assertChannel();
   const submit = 'idempotencyKey' in input;
   requireFact(input.body.domainId === p.domainId && (!submit || p.submit));
@@ -103,11 +103,16 @@ async function issueWorkItem(p: Pair, readers: WorkItemEvidence, input: Input, a
       const grant = structuredClone(provided);
       reply = await prisma.$transaction(async tx => {
         await checkIndexes(tx);
-        const source = dedicated(p) ? await lockDedicatedSource(tx, p, q) : await lockSource(tx, p, q);
+        const source = dedicated(p) ? await lockDedicatedSource(tx, p, q, owner) : await lockSource(tx, p, q);
+        if (owner && submit) {
+          const option = grant.option;
+          requireFact(option && Object.entries(owner.item).every(([k,v]) => option[k as keyof typeof owner.item] === v));
+        }
         const proof = await verifyEvidence(readers, input, q, grant, source.stateHash);
+        const ownerUntil = owner ? await owner.check(q.loginRef, source.stateHash, q.purpose) : Infinity;
         if (dedicated(p)) assertPairSnapshot();
         const iat = now();
-        const exp = Math.min(iat + 60, proof.until, source.expiry, p.expiresAt, assertChannel());
+        const exp = Math.min(iat + 60, ownerUntil, proof.until, source.expiry, p.expiresAt, assertChannel());
         requireFact(active && exp > iat);
         const common = {
           iss: getV1ContractSettings().exactIssuer, aud: audiences[0].audienceId, sub: q.sub,
@@ -176,9 +181,9 @@ function parseBody(text: string) {
   return JSON.parse(text);
 }
 
-async function parseRequest(req: IncomingMessage, p: Pair, channel: () => number) {
+async function parseRequest(req: IncomingMessage, p: Pair, channel: () => number, owner?: PinnedOwner) {
   const begin = dedicated(p) && req.url === '/work-item/login/begin';
-  const exchange = dedicated(p) && req.url === '/work-item/login/exchange';
+  const exchange = dedicated(p) && req.url === (owner ? '/work-item/login/owner' : '/work-item/login/exchange');
   const submit = req.url === submitPath;
   requireFact(req.method === 'POST' && (begin || exchange || submit || req.url === readPath), 400);
   const allowed = new Set([headers.HTTP2_HEADER_HOST, headers.HTTP2_HEADER_ACCEPT, headers.HTTP2_HEADER_USER_AGENT,
@@ -202,8 +207,8 @@ async function parseRequest(req: IncomingMessage, p: Pair, channel: () => number
     throw new WorkItemError(400);
   }
   if (dedicated(p)) {
-    if (begin) return beginLogin(p, body, channel);
-    if (exchange) return exchangeLogin(p, body, req.headers.authorization, channel);
+    if (begin) return beginLogin(p, body, channel, owner);
+    if (exchange) return exchangeLogin(p, body, req.headers.authorization, channel, owner);
   }
   try {
     const loginRef = req.headers['x-hwi-login-ref'];
@@ -223,12 +228,20 @@ export function createWorkItemServer(options: Pair & { tls: Transport; evidence:
   return buildServer(Object.freeze(pairing.parse(policy)), tls, evidence);
 }
 
-export function createPairedWorkItemServer(options: ClientPolicy & { tls: Transport; evidence: WorkItemEvidence }) {
-  const { tls, evidence, ...policy } = options;
-  return buildServer(dedicatedPolicy(policy), tls, evidence);
+export function createPairedWorkItemServer(options: ClientPolicy & {
+  tls: Transport; evidence: WorkItemEvidence; owner?: OwnerProvider;
+}) {
+  const { tls, evidence, owner, ...policy } = options;
+  const p = dedicatedPolicy(policy);
+  // An incomplete owner configuration must never silently enable browser login.
+  if ('owner' in options) {
+    requireFact(owner && Object.hasOwn(options, 'owner'), 503);
+    return buildServer(p, tls, evidence, pinOwner(p, owner));
+  }
+  return buildServer(p, tls, evidence);
 }
 
-function buildServer(pair: Pair, tls: Transport, evidence: WorkItemEvidence) {
+function buildServer(pair: Pair, tls: Transport, evidence: WorkItemEvidence, owner?: PinnedOwner) {
   requireFact(env.AUTH_CONTRACT_MODE === 'v1' && pair.expiresAt > now(), 503);
   requireFact(evidence && typeof evidence.withGrant === 'function' && typeof evidence.login === 'function'
     && (!pair.submit || (typeof evidence.interaction === 'function' && typeof evidence.material === 'function')), 503);
@@ -269,8 +282,8 @@ function buildServer(pair: Pair, tls: Transport, evidence: WorkItemEvidence) {
     };
     try {
       assertChannel();
-      const input = await parseRequest(req, pair, assertChannel);
-      const result = 'body' in input ? await issueWorkItem(pair, readers, input, assertChannel) : input;
+      const input = await parseRequest(req, pair, assertChannel, owner);
+      const result = 'body' in input ? await issueWorkItem(pair, readers, input, assertChannel, owner) : input;
       assertChannel();
       res.end(JSON.stringify(result));
     } catch (error) {
