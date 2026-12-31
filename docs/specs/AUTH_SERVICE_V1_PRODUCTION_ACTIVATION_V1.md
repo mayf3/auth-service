@@ -1,6 +1,13 @@
 ---
 spec_id: AUTH_SERVICE_V1_PRODUCTION_ACTIVATION_V1
-status: proposed
+status: accepted
+accepted_by: "Codex Root as explicitly delegated auth-service maintainer for activation contracts and source only"
+accepted_at: "2026-12-31T06:57:17+00:00"
+accepted_proposal_head: 2d5d97068e8a6d4d3e6a900663dec3edada17f67
+accepted_proposal_sha256: 4b035616ad14ca20683a1fef4f9a667fbd6aff8696f485d20edad62128bc0c60
+acceptance_base: 427f8479f04ba9213dd4ae07ee8876a675476eea
+independent_review: "Codex harness_current PASS on the proposal. No activation record, release, grant, migration or switch."
+independent_review_sha256: e706a08f07a50d8f75e211a5074e5a846c3883299f92a3c7f5b4f84500dfc240
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts
