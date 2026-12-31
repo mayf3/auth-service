@@ -72,7 +72,7 @@ EVD-ACT-001 · OBS-ACT-001、002 SUPPORTS CLM-ACT-001，OBS-ACT-003 SUPPORTS STA
 
 ### CTR-ACT-001 · 批次和事实
 
-定义批次 b 为规范版本向量、部署域、不可复用批次号、原制品、候选代码和制品、预期配置、调用方与入口清册、信任根版本、数据库目标版本、观察窗口及独立批准计划的规范摘要。固定实现 Git SHA、完整构建依赖、冻结合同源码及运行摘要，记录各阶段各自环境。隔离和生产环境按清册分别绑定，禁止混用。时间与授权代从受信来源核实。更换任一输入使依赖它的资格失效，重新取证并核对已执行效果，不重做已提交动作。
+定义批次 b 为规范版本向量、部署域、不可复用批次号、原制品、候选代码和制品、预期配置、调用方与入口计划清册、信任根版本、数据库目标版本、观察窗口计划及独立批准计划的规范摘要。只固定事前输入，不含后续操作、审批结果或实测值。实际装载、激活、流量和批准回执是绑定 b 的下游证据。固定实现 Git SHA、完整构建依赖、冻结合同源码及运行摘要，记录各阶段各自环境。隔离和生产环境按清册分别绑定，禁止混用。时间与授权代从受信来源核实。更换任一输入使依赖它的资格失效，重新取证并核对已执行效果，不重做已提交动作。
 
 每项事实绑定 b、种类、对象、环境、起止时刻、原始收据引用及摘要、可核实来源、当前有效性和独立复核。证明者不得以自报身份、文件名、同一版本号或待验程序生成的期望值自证。仅独立认证、仍有效、语义一致的 PASS 可用。显式失败与不可得分别记 FAIL、UNKNOWN。相同事务重放先核原键与全量请求摘要，不增加票数。冲突、超时、结果未知均冻结依赖，查询原操作直到唯一确认，禁止换号补发。不可输出授权值、对象私文、凭据或身份明细。
 
@@ -106,7 +106,7 @@ EVD-ACT-001 · OBS-ACT-001、002 SUPPORTS CLM-ACT-001，OBS-ACT-003 SUPPORTS STA
 | 6 | 获准部署完整 Auth 发行并核对实际装载摘要，禁止双版本择路 |
 | 7 | 逐一核对切换专属端点生产就绪、拒绝、隔离与停发行为 |
 | 8 | 全部切换专属调用方按固定版本实际启动并由对端与运行监督独立核验 |
-| 9 | 同一主线重验、九门全部通过，最后由独审与仓主接受唯一有效记录 |
+| 9 | 同一主线重验、九门全部通过，步骤收据到此截止，随后才独审与接受唯一记录 |
 
 第 8 步要求实际运行程序、端点与配置一致、可用性和正确拒绝证据。WTI 使用已批准的无业务权限运行状态，核验正式调用方、独立控制面就绪、禁用交付与零披露，不签发真实 Trace 票、不调用真实来源、不引入临时许可。工作进程未运行、缺少正式依赖、仅源码或合成替身均失败。若未经批准无法完成这种程序启动，保持停步。第 9 步之后的真实许可仍受 AWTA §12 全部条件约束。不得以程序启动替代许可，不能因无业务许可省略第 8 步。
 
@@ -119,11 +119,11 @@ EVD-ACT-001 · OBS-ACT-001、002 SUPPORTS CLM-ACT-001，OBS-ACT-003 SUPPORTS STA
 | 字段 | 校验规则 |
 |---|---|
 | id、schema、status | 精确字符串 MINIMAL_AUTH_FOUNDATION_V2_ACTIVATION_V1、AUTH_SERVICE_V1_PRODUCTION_ACTIVATION_V1、accepted |
-| batch、environment、authority、implementation、artifact、callers、window | batch 为 §001 批次 SHA-256，其他各为该批相应独立清册的 SHA-256。authority 含接受的 V2 修订、现行逐层原件与本子规范。implementation 和 callers 包含全部 40 位 Git SHA、构建来源和实际激活绑定 |
+| batch、environment、authority、implementation、artifact、callers、window | batch 为 §001 批次 SHA-256，其他各为该批相应独立清册的 SHA-256。authority 含接受的 V2 修订、现行逐层原件与本子规范。implementation 和 callers 包含全部 40 位 Git SHA、构建来源和计划激活绑定，实际动作由 steps 和 executions 核实 |
 | steps、gates | 各为长度 9 的有序数组。元素恰有 name、evidence、result。前者 name 为十进制字符串 1 至 9，后者为九门精确名。evidence 为独立证据包 SHA-256，包含 §001 的全部坐标、时间与签收，result 只能为 PASS |
-| review、acceptance、executions | 三份独立凭证 SHA-256，分别包含独审、仓主接受和所有执行身份、经认证权限及 UTC 时刻，复核顺序及有效期。每张凭证签认相同核心，禁止自我背书 |
+| review、acceptance、executions | 三份独立凭证 SHA-256，分别包含独审、仓主接受和所有执行身份、经认证权限及 UTC 时刻，复核顺序及有效期。executions 仅签认批次及已完成的动作与收据，不含后续核心、独审或接受摘要，禁止自我背书 |
 
-SHA-256 为小写 64 位十六进制，Git SHA 为小写 40 位。对象键按 ASCII 升序，数组保序，字符串限上述可见 ASCII 枚举与摘要，无额外空白、转义、BOM 或尾换行。核心为去掉 review 与 acceptance 的规范对象，先独审再由仓主接受核心和独审摘要。最终主线记录字节还须有外部精确提交的独立复核和仓主接受证据，不能把自引用摘要写入本身。完整性与授权分别核。按独立发行清册核唯一性，草案、同 ID 多记录、其他路径替代、旧任期、被撤销或原件不可得均无效。
+SHA-256 为小写 64 位十六进制，Git SHA 为小写 40 位。对象键按 ASCII 升序，数组保序，字符串限上述可见 ASCII 枚举与摘要，无额外空白、转义、BOM 或尾换行。步骤和门的签收只针对各自事实及前驱，不包含后续核心或其签收。先固定执行凭证，核心为去掉 review 与 acceptance 的规范对象，先独审再由仓主接受核心和独审摘要。最终主线记录字节还须有外部精确提交的独立复核和仓主接受证据，不能把自引用摘要写入本身。完整性与授权分别核。按独立发行清册核唯一性，草案、同 ID 多记录、其他路径替代、旧任期、被撤销或原件不可得均无效。
 
 六项投影仅在唯一有效记录及当前实际批次一致时成立。依次为 MINIMAL_AUTH_FOUNDATION_V2_MAINLINE_EFFECTIVE、AUTH_TOKEN_CONTRACT_V1_PRODUCTION_EFFECTIVE、production_deployment.status、consumer_migration.status、legacy_consumers_migrated、v0_compatibility.supersedes_v0。失败向量为 false、false、not_ready、not_started、false、false。成功向量为 true、true、ready、completed、true、true。禁止改写历史 V1 字段和冻结 manifest。只读离线工具没有签署、接受或授予能力。
 
@@ -141,7 +141,7 @@ Auth 必须保留持久数据语义与历史证据的原始判据。允许仅以
 
 ## 10. Acceptance
 
-全部为待执行的拒收条件。E1 为合成离线，E2 为独立真实进程与隔离库，E3 为另行批准的真实发行。每行均须具备本节所列环境的完整收据，不能按子项推定全行通过。
+全部为待执行的拒收条件。E1 为合成离线，E2 为独立真实进程与隔离库，E3 为另行批准的真实发行。E3 仅取已经批准的真实顺序和合法路径收据。缺项、乱序、额外流量及其他负控仅在 E1 离线副本或 E2 隔离环境注入。每行均须具备本节所列环境的完整收据，不能按子项推定全行通过。
 
 | ID | Contracts | Method | Environment | Required evidence | Expected result | Failure condition |
 |---|---|---|---|---|---|---|

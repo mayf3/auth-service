@@ -4,7 +4,7 @@
 
 令 b 表示在核验范围内单射编号的批次。将实际阶段与门分别映射为带批次、序号和独立资格的序列。只有经过身份、来源、时效、停止条件和作用域核验的 PASS 才映射为 true，其余均为 false。按编号投影时须先核对重复、缺项及语义冲突，不得用排序修复实际发生次序。每个门的时间取该门在该批次资格成立的独立收据时刻，门序为规范枚举顺序。阶段次序则来自真实前驱关系。不同流的因果顺序按共同时间下界和上界独立核验，无法确定的顺序不得映射为有序。
 
-- CTR-ACT-001、005、006。证明折叠后游标为 n 当且仅当输入**恰好**是同批的前 n 个合格事实，拒绝状态无法靠后续追加恢复。两个流分别满足此前缀条件还不够。跨流须有前八门早于部署、启动调用方早于第九门、复验后才接受的时间证据。形式化序号从 1 开始，时刻函数下标从 0 开始。
+- CTR-ACT-001、005、006。证明折叠后游标为 n 当且仅当输入**恰好**是同批的前 n 个合格事实，拒绝状态无法靠后续追加恢复。两个流分别满足此前缀条件还不够。跨流须有迁移后核第七门、前八门最晚于第五步结束时取得、启动调用方早于第九门、复验后才接受的时间证据。形式化序号从 1 开始，时刻函数下标从 0 开始。
 - CTR-ACT-002、004。独立清册须非空、去重。同一观察窗口的每个来源均有正样本且无间隙，观测键为清册的排列。计数在验证未重置和连续性后才取自然数增量。证明总量为零推出每个预期来源都出现且两类增量各自为零。检查器不能推导外部清册是否漏记部署。
 - CTR-ACT-006、008。证明跨批不能继续使用同一记录，多记录被拒，存在达到有效状态仍无披露权的构造，撤权后禁止披露。新批次代表旧证据失效，并不触发任何真实重试。
 
@@ -115,6 +115,7 @@ theorem noCutBeforeMigration {b : Nat} {s g : List Fact} (ok : stages b s g) :
 
 -- Each row is one unique source after independent identity & interval checks.
 structure Row where
+  batch : Nat
   key : Nat
   observed : Nat
   oldIssue : Nat
@@ -126,9 +127,9 @@ def volume : List Row → Nat
   | [] => 0
   | r :: rs => r.oldIssue + r.oldUse + volume rs
 
-def window (expected : List Nat) (rs : List Row) : Prop :=
+def window (b : Nat) (expected : List Nat) (rs : List Row) : Prop :=
   expected ≠ [] ∧ expected.Nodup ∧ (rs.map Row.key).Perm expected ∧
-  (∀ r ∈ rs, r.observed > 0 ∧ r.gap = false) ∧ volume rs = 0
+  (∀ r ∈ rs, r.observed > 0 ∧ r.gap = false) ∧ volume rs = 0 ∧ ∀ r ∈ rs, r.batch = b
 
 theorem rowZero {rs : List Row} (h : volume rs = 0) :
     ∀ r ∈ rs, r.oldIssue = 0 ∧ r.oldUse = 0 := by
@@ -141,10 +142,10 @@ theorem rowZero {rs : List Row} (h : volume rs = 0) :
     · subst r; omega
     · exact ih (by omega) r e
 
-theorem completeWindow {e : List Nat} {rs : List Row} (w : window e rs) :
+theorem completeWindow {b : Nat} {e : List Nat} {rs : List Row} (w : window b e rs) :
     (rs.map Row.key).Nodup ∧ ∀ k ∈ e, ∃ r ∈ rs,
       r.key = k ∧ r.observed > 0 ∧ r.gap = false ∧ r.oldIssue = 0 ∧ r.oldUse = 0 := by
-  obtain ⟨_, nd, perm, covered, zero⟩ := w
+  obtain ⟨_, nd, perm, covered, zero, _⟩ := w
   refine ⟨perm.nodup_iff.mpr nd, ?_⟩
   intro k hk
   obtain ⟨r, hr, eq⟩ := List.mem_map.mp (perm.mem_iff.mpr hk)
@@ -153,6 +154,7 @@ theorem completeWindow {e : List Nat} {rs : List Row} (w : window e rs) :
 -- Indices 0..8 are receipt order, not elapsed wall time. Causal clocks
 -- are separate from display order. Authorization is a further input.
 structure Order where
+  batch : Nat
   step : Nat → Nat
   gate : Nat → Nat
   accept : Nat
@@ -161,9 +163,9 @@ structure Order where
 
 def ordered (o : Order) : Prop :=
   (∀ i < 8, o.step i < o.step (i+1)) ∧
-  (∀ i < 8, o.gate i < o.step 5) ∧
+  (∀ i < 8, o.gate i ≤ o.step 4) ∧
   o.step 7 < o.gate 8 ∧ o.gate 8 ≤ o.step 8 ∧ o.step 8 < o.accept ∧
-  o.migrationPermit < o.step 3 ∧ o.cutPermit < o.step 5
+  o.migrationPermit < o.step 3 ∧ o.cutPermit < o.step 5 ∧ o.step 3 < o.gate 6 ∧ o.step 3 < o.gate 3
 
 theorem noEarlyActivation {o : Order} (h : ordered o) :
     o.step 3 < o.step 5 ∧ o.step 5 < o.step 7 ∧
@@ -179,9 +181,13 @@ theorem noEarlyActivation {o : Order} (h : ordered o) :
   have := pre i hi
   omega
 
-def witness : Order := ⟨fun i => 10 * i + 5, fun i => if i < 8 then 46+i else 80, 86, 34, 54⟩
+theorem windowAfterMigration {o : Order} (h : ordered o) :
+    o.step 3 < o.gate 6 ∧ o.gate 6 ≤ o.step 4 :=
+  ⟨h.2.2.2.2.2.2.2.1, h.2.1 6 (by decide)⟩
 
-theorem possibleOrder : ordered witness := by
+def witness (b : Nat) : Order := ⟨b, fun i => 10 * i + 5, fun i => if i < 8 then 36+i else 80, 86, 34, 54⟩
+
+theorem possibleOrder (b : Nat) : ordered (witness b) := by
   simp [ordered, witness]
   <;> intros <;> try split
   all_goals omega
@@ -197,16 +203,16 @@ structure Record where
 -- Raw envelopes, trust, freshness, identity, permissions and causal timestamps
 -- are independently checked before admitting these facts.
 def effective (b : Nat) (records : List Record) (expected : List Nat) (rows : List Row) : Prop :=
-  window expected rows ∧ ∃ r, records = [r] ∧ r.batch = b ∧
-    r.ownerOK = true ∧ r.reviewOK = true ∧ ordered r.timing ∧ stages b r.steps r.gates
+  window b expected rows ∧ ∃ r, records = [r] ∧ r.batch = b ∧
+    r.ownerOK = true ∧ r.reviewOK = true ∧ r.timing.batch = b ∧ ordered r.timing ∧ stages b r.steps r.gates
 
 theorem noSplicing {b : Nat} {r : Record} {keys : List Nat} {rs : List Row}
     (h : effective b [r] keys rs) : r.batch = b ∧
-    r.steps = path b 9 ∧ r.gates = path b 9 := by
-  obtain ⟨_, q, e, hb, _, _, _, s, g⟩ := h
+    r.steps = path b 9 ∧ r.gates = path b 9 ∧ r.timing.batch = b ∧ ∀ x ∈ rs, x.batch = b := by
+  obtain ⟨w, q, e, hb, _, _, t, _, s, g⟩ := h
   have : r = q := by simpa using e
   subst q
-  exact ⟨hb, ((prefixLaw b _ _).mp s).2, ((prefixLaw b _ _).mp g).2⟩
+  exact ⟨hb, ((prefixLaw b _ _).mp s).2, ((prefixLaw b _ _).mp g).2, t, w.2.2.2.2.2⟩
 
 theorem invalidated {r : Record} {keys : List Nat} {rs : List Row} {b c : Nat}
     (h : effective b [r] keys rs) (ne : b ≠ c) : ¬ effective c [r] keys rs :=
@@ -224,9 +230,9 @@ theorem revocationStops {eligible scope fresh : Prop} (revoked : ¬ fresh) :
 -- Non-vacuity: a complete batch can exist while protected reads remain closed.
 theorem attainable (b : Nat) :
     ∃ r ks rs, effective b [r] ks rs ∧ ¬ disclose (effective b [r] ks rs) False True := by
-  let r : Record := ⟨b,path b 9,path b 9,witness,true,true⟩
-  refine ⟨r, [0], [⟨0,1,0,0,false⟩], ?_, fun h => h.2.1⟩
-  refine ⟨?_,r,rfl,rfl,rfl,rfl,possibleOrder,?_,?_⟩
+  let r : Record := ⟨b,path b 9,path b 9,witness b,true,true⟩
+  refine ⟨r, [0], [⟨b,0,1,0,0,false⟩], ?_, fun h => h.2.1⟩
+  refine ⟨?_,r,rfl,rfl,rfl,rfl,rfl,possibleOrder b,?_,?_⟩
   · simp [window, volume]
   · exact (prefixLaw b _ 9).mpr ⟨by decide,rfl⟩
   · exact (prefixLaw b _ 9).mpr ⟨by decide,rfl⟩
@@ -242,6 +248,7 @@ end Activation
 #print axioms Activation.rowZero
 #print axioms Activation.completeWindow
 #print axioms Activation.noEarlyActivation
+#print axioms Activation.windowAfterMigration
 #print axioms Activation.possibleOrder
 #print axioms Activation.noSplicing
 #print axioms Activation.invalidated
