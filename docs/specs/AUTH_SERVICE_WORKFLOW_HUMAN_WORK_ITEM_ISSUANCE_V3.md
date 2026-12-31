@@ -1,6 +1,6 @@
 ---
 spec_id: AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3
-status: accepted
+status: superseded
 accepted_by: "Codex Root under explicit owner delegation for the limited current installation and authenticated machine quota only"
 accepted_at: "2026-12-30T13:46:00+00:00"
 accepted_proposal_head: 8b418b6eb88b04615edea84ed134322fe415abae
@@ -15,7 +15,7 @@ scope: [mayf3/auth-service, dedicated human work item confirmation and one restr
 governed_by: [MINIMAL_AUTH_FOUNDATION_V4, AUTH_SERVICE_DEVELOPMENT_GOVERNANCE_ADOPTION_V2]
 external_authorities: []
 supersedes: [AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2]
-superseded_by: null
+superseded_by: AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V4
 owners: [mayf3]
 ---
 
