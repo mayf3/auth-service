@@ -4,9 +4,10 @@
   "description": "Unified authentication service for all agent platforms",
   "type": "module",
   "scripts": {
-    "build": "npm run contract:v1:prepare && tsc -p tsconfig.json",
+    "build": "prisma generate && npm run contract:v1:prepare && tsc -p tsconfig.json",
+    "test:prisma-closure": "node --import tsx --test tests/oauth/prisma-closure.test.ts tests/oauth/migration-v1-static.test.ts",
     "start": "node dist/src/server.js",
-    "dev": "npm run contract:v1:prepare && tsx watch src/server.ts",
+    "dev": "prisma generate && npm run contract:v1:prepare && tsx watch src/server.ts",
     "test": "tsx --test tests/identity/*.test.ts tests/token-login-stale-name.test.ts",
     "test:identity": "tsx --test tests/identity/resolver.test.ts tests/identity/env-file.test.ts",
     "test:smoke": "node tests/identity/forum-identity-smoke.mjs",

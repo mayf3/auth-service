@@ -169,8 +169,10 @@ psql -d "${ISOLATED_DB_NAME}" -c "GRANT ALL ON SCHEMA public TO agent_dev;" 2>&1
 echo "Permissions granted."
 
 echo "Running Prisma db push..."
-DATABASE_URL="${ISOLATED_DB_URL}" npx prisma db push \
-  --skip-generate 2>&1 | tail -3 || {
+(
+  cd "$REPO_DIR" || exit 1
+  DATABASE_URL="${ISOLATED_DB_URL}" node_modules/.bin/prisma db push --skip-generate
+) 2>&1 | tail -3 || {
     echo "FATAL: Prisma db push failed"
     exit 1
   }

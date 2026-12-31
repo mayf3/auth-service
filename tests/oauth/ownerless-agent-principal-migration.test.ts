@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { schemaFiles } from '../../prisma/schema-files.js';
 
 /*
  * AUTH_SERVICE_OWNERLESS_AGENT_PRINCIPAL_V1 — DB-AC1..DB-AC8.
@@ -84,7 +85,7 @@ interface CreateOptions {
 }
 
 function controlledEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
-  const env = { ...process.env, LC_ALL: 'C', LANG: 'C', ...extra };
+  const env: NodeJS.ProcessEnv = { ...process.env, LC_ALL: 'C', LANG: 'C', ...extra };
   delete env.DATABASE_URL;
   if (extra.DATABASE_URL !== undefined) env.DATABASE_URL = extra.DATABASE_URL;
   return env;
@@ -130,7 +131,6 @@ function createThrowawayCluster(options: CreateOptions = {}): { pg: PgHandle; de
   const logFile = path.join(state.workDir, 'postgres.log');
   const prismaWorkspace = path.join(state.workDir, 'prisma');
   const stagedMigrations = path.join(prismaWorkspace, 'migrations');
-  const stagedSchema = path.join(prismaWorkspace, 'schema.prisma');
   const repositoryPrisma = path.resolve(process.cwd(), 'prisma');
   const port = 49152 + Math.floor(Math.random() * 10000);
   const database = `ownerless_migration_${process.pid}_${Date.now()}`;
@@ -193,7 +193,9 @@ function createThrowawayCluster(options: CreateOptions = {}): { pg: PgHandle; de
     fs.mkdirSync(state.socketDir, { mode: 0o700 });
     state.socketDirCreated = true;
     fs.mkdirSync(stagedMigrations, { recursive: true, mode: 0o700 });
-    fs.copyFileSync(path.join(repositoryPrisma, 'schema.prisma'), stagedSchema);
+    for (const file of schemaFiles) {
+      fs.copyFileSync(path.join(repositoryPrisma, file), path.join(prismaWorkspace, file));
+    }
     fs.copyFileSync(
       path.join(repositoryPrisma, 'migrations', 'migration_lock.toml'),
       path.join(stagedMigrations, 'migration_lock.toml'),
@@ -246,7 +248,7 @@ function createThrowawayCluster(options: CreateOptions = {}): { pg: PgHandle; de
     const databaseUrl = `postgresql://postgres@localhost:${port}/${database}?host=${encodeURIComponent(state.socketDir)}`;
     const prisma = (args: string[]): string => execFileSync(
       path.resolve(process.cwd(), 'node_modules', '.bin', 'prisma'),
-      [...args, '--schema', stagedSchema],
+      [...args, '--schema', prismaWorkspace],
       {
         cwd: process.cwd(),
         env: controlledEnv({ DATABASE_URL: databaseUrl }),

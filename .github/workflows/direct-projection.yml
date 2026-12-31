@@ -46,3 +46,23 @@ jobs:
           home=$(mktemp -d "$RUNNER_TEMP/wti.XXXXXX")
           env -i HOME="$home" PATH="/usr/lib/postgresql/16/bin:$PATH" node --import tsx --test --test-concurrency=1 \
             --test-reporter=./tests/isolated/trace-report.mjs tests/isolated/trace-*.test.ts
+
+      - name: Recheck activation proofs and source coordinates without a private draft
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 -IB tests/oauth/activation/verify.py "$EXPECTED_SHA"
+          node --import tsx --test --test-concurrency=1 tests/oauth/{contract-runtime-v1,migration-v1-static,grant-migration-v1,v1-scope}.test.ts
+          test -z "$(git status --porcelain)"
+
+      - name: Compare the two schema layouts and exercise both PostgreSQL callers
+        run: |
+          set -euo pipefail
+          umask 077
+          npm run test:prisma-closure
+          home=$(mktemp -d "$RUNNER_TEMP/schema.XXXXXX")
+          env -i HOME="$home" PATH="/usr/lib/postgresql/16/bin:$PATH" CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1 \
+            node --import tsx --test --test-concurrency=1 --test-reporter=./tests/oauth/activation/migrations.mjs \
+            tests/oauth/ownerless-agent-principal-migration.test.ts tests/oauth/mcp-conversation-audience-v1.test.ts
+          test -z "$(git status --porcelain)"

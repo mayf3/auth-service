@@ -1,13 +1,13 @@
 FROM node:20-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache python3 make g++ openssl
-COPY package.json package-lock.json* ./
-RUN npm install --legacy-peer-deps
+COPY package.json package-lock.json ./
+RUN npm ci --legacy-peer-deps
 
 FROM deps AS build
 WORKDIR /app
 COPY . .
-RUN npx prisma generate
+# build generates the client from the checked schema directory before tsc.
 RUN npm run build
 
 FROM node:20-alpine AS production

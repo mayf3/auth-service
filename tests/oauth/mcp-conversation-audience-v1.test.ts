@@ -135,7 +135,7 @@ test('real disposable PostgreSQL, generic SERVICE issuer and loopback HTTP prese
       '-o', `-p ${port} -h 127.0.0.1 -k ${root}`, '-w', 'start'], { stdio: 'pipe' });
     started = true;
     execFileSync('createdb', ['-h', '127.0.0.1', '-p', String(port), '-U', 'mcc_isolated', 'mcc_isolated'], { stdio: 'pipe' });
-    execFileSync(resolve('node_modules/.bin/prisma'), ['db', 'push', '--skip-generate', '--schema', 'prisma/schema.prisma'], {
+    execFileSync(resolve('node_modules/.bin/prisma'), ['db', 'push', '--skip-generate', '--schema', 'prisma'], {
       stdio: 'pipe', env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: url },
     });
     process.env.DATABASE_URL = url;

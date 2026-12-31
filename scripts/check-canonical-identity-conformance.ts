@@ -5,7 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
+import { assertSchemaDirectory, schemaFiles } from '../prisma/schema-files.js';
 export async function checkCanonicalIdentityConformance(db: PrismaClient) {
+  assertSchemaDirectory('prisma');
   const observations = await db.$transaction(async (tx) => {
     await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
     await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '5000ms'");
@@ -32,8 +34,10 @@ export async function checkCanonicalIdentityConformance(db: PrismaClient) {
   WHERE p.principal_type::text='agent' AND l.principal_id IS NULL) AS unclassified`;
     return { lifecycleCounts: Object.fromEntries(counts.map(r => [r.state, r.count.toString()])), invalidLifecycle: invariants.invalidLifecycle.toString(), brokenEdges: invariants.brokenEdges.toString(), unclassified: invariants.unclassified.toString() };
   }, { isolationLevel: 'RepeatableRead', maxWait: 5000, timeout: 5000 });
-  const files = ['src/lib/oauth/v1/canonical-identity.ts', 'scripts/check-canonical-identity-conformance.ts', 'prisma/schema.prisma', 'prisma/migrations/202609140001_canonical_identity_foundation/migration.sql'];
-  return { scope: 'AUTH_FOUNDATION', observedAt: new Date().toISOString(), codeRevision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), schemaRevision: createHash('sha256').update(readFileSync(files[3])).digest('hex'), sourceDigests: Object.fromEntries(files.map(f => [f, createHash('sha256').update(readFileSync(f)).digest('hex')])), ...observations, localInvariantResult: observations.invalidLifecycle === '0' && observations.brokenEdges === '0' ? 'PASS' : 'FAIL', STRICT_WRITE_DEPLOYED: false, GLOBAL_CENSUS_COMPLETE: false, CoreState: 'UNKNOWN', consumerState: 'UNKNOWN', existingResolverCompatibility: 'LIVE', removalCondition: 'all consumers migrated and independently proven LIVE_CONSUMER_COUNT=0' };
+  const migration = 'prisma/migrations/202609140001_canonical_identity_foundation/migration.sql';
+  const files = ['src/lib/oauth/v1/canonical-identity.ts', 'scripts/check-canonical-identity-conformance.ts',
+    'prisma.config.ts', 'prisma/schema-files.ts', ...schemaFiles.map(file => `prisma/${file}`), migration];
+  return { scope: 'AUTH_FOUNDATION', observedAt: new Date().toISOString(), codeRevision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), schemaRevision: createHash('sha256').update(readFileSync(migration)).digest('hex'), sourceDigests: Object.fromEntries(files.map(f => [f, createHash('sha256').update(readFileSync(f)).digest('hex')])), ...observations, localInvariantResult: observations.invalidLifecycle === '0' && observations.brokenEdges === '0' ? 'PASS' : 'FAIL', STRICT_WRITE_DEPLOYED: false, GLOBAL_CENSUS_COMPLETE: false, CoreState: 'UNKNOWN', consumerState: 'UNKNOWN', existingResolverCompatibility: 'LIVE', removalCondition: 'all consumers migrated and independently proven LIVE_CONSUMER_COUNT=0' };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const db = new PrismaClient();
