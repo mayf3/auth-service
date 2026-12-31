@@ -66,3 +66,21 @@ jobs:
             node --import tsx --test --test-concurrency=1 --test-reporter=./tests/oauth/activation/migrations.mjs \
             tests/oauth/ownerless-agent-principal-migration.test.ts tests/oauth/mcp-conversation-audience-v1.test.ts
           test -z "$(git status --porcelain)"
+
+      - name: Build the two V1-only engineering surfaces twice and test the same bytes
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/cut.XXXXXX")
+          mkdir "$work/wti" "$work/state"
+          node_modules/.bin/tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck --esModuleInterop tests/cut/*.ts
+          python3 -IB tests/cut/verify-subset.py "$EXPECTED_SHA" "$work/artifact"
+          env -i HOME="$work/wti" TMPDIR="$work/wti" PATH="$PATH" CANDIDATE_ROOT="$work/artifact" \
+            node --import tsx --test --test-concurrency=1 --test-reporter=./tests/cut/wti-report.mjs tests/cut/wti.test.ts
+          env -i HOME="$work/state" PATH="/usr/lib/postgresql/16/bin:$PATH" GITHUB_ACTIONS=true RUNNER_OS=Linux CANDIDATE_ROOT="$work/artifact" \
+            node --import tsx --test --test-concurrency=1 --test-reporter=./tests/cut/state-f-report.mjs \
+            tests/cut/state-f.test.ts tests/cut/state-f.pg.ts
+          python3 -IB scripts/build-auth-v1-subset.py --head "$EXPECTED_SHA" --verify "$work/artifact"
+          test -z "$(git status --porcelain)"

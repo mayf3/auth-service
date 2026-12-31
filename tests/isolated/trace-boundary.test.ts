@@ -91,6 +91,7 @@ test('ACC-AWTA-006: revocation is bound to one plan and closure, prior tickets h
 // This inventory only sees literal references. It does not prove reachability.
 test('ACC-AWTA-002/009: inventory of Trace references and isolation-only hooks', () => {
   const roles = {
+    'cut/wti/installation.ts': 'closed V1 probe inventory',
     'lib/oauth/service.ts': 'legacy registration',
     'lib/oauth/token-issuance.ts': 'legacy issue',
     'lib/oauth/v1/contract.ts': 'frozen bundle',
