@@ -12,6 +12,10 @@ export function report(label, required, fileFor) {
         const line = Number.isSafeInteger(data.details?.error?.cause?.lineNumber)
           ? data.details.error.cause.lineNumber : Number.isSafeInteger(data.line) ? data.line : 0;
         yield label + ' rejected case ' + (id + 1) + ' at line ' + line + '\n';
+        const checkpoint = data.details?.error?.cause?.message;
+        if (typeof checkpoint === 'string' && /^State F PG phase (?:[0-9]|1[0-2])$/.test(checkpoint)) {
+          yield checkpoint + '\n';
+        }
         failed++;
       } else {
         seen.add(id);

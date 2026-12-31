@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import { fixture, laboratory } from './state-f-lab.js';
@@ -14,14 +14,32 @@ test('ACC-CUT-005/006 PostgreSQL 16 exact projection and denied visibility', asy
     && (fs.statSync(os.homedir()).mode & 0o077) === 0);
   const { lab } = await import('../isolated/trace-lab.js');
   const owned = lab();
+  let phase = 0;
   try {
     const fingerprint = await owned.setup();
+    phase = 1;
+    // Replay the old, incomplete fixture. It must fail on the named constraint,
+    // not on a missing role, another check, or the absence of a column.
+    owned.sql(`DO $fixture$
+      DECLARE rejected_by text;
+      BEGIN
+        INSERT INTO machine_principals (id, principal_type, agent_id, external_ref, updated_at)
+        VALUES (gen_random_uuid(), 'agent', 'synthetic', 'synthetic-missing-digest', now());
+        RAISE EXCEPTION 'unexpected fixture admission';
+      EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS rejected_by = CONSTRAINT_NAME;
+        IF rejected_by IS DISTINCT FROM 'ck_principal_external_ref_digest' THEN RAISE; END IF;
+      END;
+    $fixture$`);
+    phase = 2;
     const { target, agent, actor, scope } = fixture;
     const service = await owned.node.machinePrincipal.create({
       data: { principalType: 'service', id: actor.principalId },
     });
     const person = await owned.node.machinePrincipal.create({
-      data: { principalType: 'agent', agentId: agent, externalRef: 'agentcore:v1:principal:' + agent },
+      // Same stable, ownerless identity fields as computePrincipalDigest.
+      data: { principalType: 'agent', agentId: agent, externalRef: 'agentcore:v1:principal:' + agent,
+        requestDigest: createHash('sha256').update('principalType=agent|agentId=' + agent).digest('hex') },
     });
     const client = await owned.node.machineClient.create({
       data: { machinePrincipalId: service.id, clientId: actor.clientId, secretHash: randomUUID(),
@@ -36,16 +54,19 @@ test('ACC-CUT-005/006 PostgreSQL 16 exact projection and denied visibility', asy
       data: { machineClientId: client.id, audienceId: 'svc-auth', scopes: [scope] },
     });
 
+    phase = 3;
     // Prove the operational query needs neither secrets nor broad row access.
     owned.sql(`REVOKE SELECT ON machine_clients,machine_principals FROM wti_reader;
       GRANT SELECT (id,client_id,machine_principal_id,external_ref,status) ON machine_clients TO wti_reader;
       GRANT SELECT (id,principal_type,agent_id,external_ref,status) ON machine_principals TO wti_reader`);
     const database = owned.sql('SELECT current_database()');
     assert(/^wti_[a-f0-9]{16}$/.test(database));
+    phase = 4;
     const { server, get } = await laboratory(owned.verifier, { database, role: 'wti_reader' });
     try {
       await server.listen();
       const read = async () => {
+        phase++;
         assert.equal(await owned.identity(owned.verifier, 'wti_reader'), fingerprint);
         const data = () => owned.sql(`SELECT c.xmin,p.xmin,g.xmin FROM machine_clients c JOIN
           machine_principals p ON p.id=c.machine_principal_id LEFT JOIN machine_access_grants g
@@ -73,6 +94,9 @@ test('ACC-CUT-005/006 PostgreSQL 16 exact projection and denied visibility', asy
     } finally {
       await server.close();
     }
+  } catch {
+    // Only a public checkpoint is passed to the aggregate reporter.
+    throw new Error('State F PG phase ' + phase);
   } finally {
     await owned.close();
     assert.equal(fs.existsSync(owned.root), false);
