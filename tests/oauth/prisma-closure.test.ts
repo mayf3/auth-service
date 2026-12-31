@@ -6,7 +6,6 @@ import {
   copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync,
   rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { assertSchemaDirectory, schemaFiles } from '../../prisma/schema-files.js';
@@ -14,7 +13,6 @@ import { assertSchemaDirectory, schemaFiles } from '../../prisma/schema-files.js
 const base = '0c2dc5a3a65d6d62d5fc3d26602dfe8d8b74f328';
 const historical = execFileSync('git', ['show', `${base}:prisma/schema.prisma`]);
 const cli = resolve('node_modules/prisma/build/index.js');
-const load = createRequire(import.meta.url);
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const synthetic = 'postgresql://invalid.invalid/unused';
 
@@ -157,19 +155,20 @@ test('fresh generators expose identical models, type signatures and cross-file p
     cpSync('node_modules/@prisma/client', join(cwd, 'node_modules/@prisma/client'), { recursive: true });
     run(cwd, ['generate']);
     const output = join(cwd, 'node_modules/.prisma/client');
-    const { Prisma, PrismaClient } = load(join(output, 'index.js')) as typeof import('@prisma/client');
-    // Capture the client operation before engine execution. Database execution
-    // is separately covered by the disposable PostgreSQL migration fixtures.
-    const client = new PrismaClient().$extends({
-      query: { $allOperations: ({ model, operation, args }) => Promise.resolve({ model, operation, args }) },
-    });
-    const operation = await client.machinePrincipal.findMany({
-      select: { id: true, identityLifecycle: true, clients: { select: { accessGrants: true } } },
-    });
+    // A synchronously awaited child owns each native loader. Even a rejection
+    // after the intercepted query must surface before the test removes its files.
+    const probe = resolve('tests/oauth/activation/generated-client.mjs');
+    const { models, operation } = JSON.parse(execFileSync(process.execPath,
+      ['--unhandled-rejections=strict', probe], {
+        cwd, env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd }, encoding: 'utf8',
+        timeout: 30_000, maxBuffer: 4 * 1024 * 1024, stdio: 'pipe',
+      }));
+    assert.equal(operation.model, 'MachinePrincipal');
+    assert.equal(operation.operation, 'findMany');
     return {
       api: sha(readFileSync(join(output, 'index.d.ts'))),
       schema: sha(readFileSync(join(output, 'schema.prisma'))),
-      models: Prisma.dmmf.datamodel, operation,
+      models, operation,
     };
   };
   const previous = await generated(sandbox(t, true));
