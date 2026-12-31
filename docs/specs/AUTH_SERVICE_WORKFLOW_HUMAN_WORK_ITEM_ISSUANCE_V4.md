@@ -1,6 +1,12 @@
 ---
 spec_id: AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V4
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for one existing local paired owner login and one human decision only"
+accepted_at: "2026-12-31T02:04:51+00:00"
+accepted_proposal_head: 5c3be669e359bc15dedf64c6ac637c9f0710feb4
+accepted_proposal_sha256: c9bd77ef6c9bf30f487b84c4e9323ce15d878009fe1b73796c4c3727b309f87a
+acceptance_base: 28a15b0642f5a67146d700be6edc7fdbe5cdb1e9
+independent_review: "Checker R2 PASS. Separate display, explicit authorization and original receipt recovery. No operations authorized by this record."
 spec_kind: implementation
 authority_level: governing_spec
 implementation_authority: contracts

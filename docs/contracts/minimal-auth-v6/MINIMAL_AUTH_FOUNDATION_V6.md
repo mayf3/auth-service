@@ -1,6 +1,12 @@
 ---
 authority_id: MINIMAL_AUTH_FOUNDATION_V6
-status: proposed
+status: accepted
+accepted_by: "Codex Root under explicit owner delegation for one existing local paired owner login and one human decision only"
+accepted_at: "2026-12-31T02:04:51+00:00"
+accepted_proposal_head: 5c3be669e359bc15dedf64c6ac637c9f0710feb4
+accepted_proposal_sha256: c3ab40737fba52b0b7a9a0d1319de128ef92cd6528fb1e14d563433624fd1857
+acceptance_base: 28a15b0642f5a67146d700be6edc7fdbe5cdb1e9
+independent_review: "Checker R2 PASS. Separate display, explicit authorization and original receipt recovery. No operations authorized by this record."
 authority_kind: architecture
 owning_repository: mayf3/auth-service
 implementation_authority: contracts

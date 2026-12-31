@@ -1,6 +1,6 @@
 ---
 authority_id: MINIMAL_AUTH_FOUNDATION_V5
-status: accepted
+status: superseded
 accepted_by: "Codex Root under explicit owner delegation for authenticated machine quotas on this installation only"
 accepted_at: "2026-12-30T14:48:16+00:00"
 accepted_proposal_head: 98619a18dc5342d888de47fcaf1cc90e338e1f29
@@ -14,7 +14,7 @@ scope: [identity architecture, bounded pre-cut release and hard-cut sequencing]
 governed_by: []
 external_authorities: []
 supersedes: [MINIMAL_AUTH_FOUNDATION_V4]
-superseded_by: null
+superseded_by: MINIMAL_AUTH_FOUNDATION_V6
 owners: [mayf3]
 ---
 

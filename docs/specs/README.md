@@ -30,7 +30,8 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 
 | Spec ID | Kind | Status | Implementation authority | Purpose |
 |---|---|---|---|---|
-| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3.md) | implementation | accepted | contracts on main | 单一专用签收客户及切换前受限装配 |
+| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V4`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V4.md) | implementation | accepted | contracts on main | 已配对工作台限定本人登录与单项签收 |
+| [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V3.md) | implementation | superseded | historical | 单一专用签收客户及切换前受限装配 |
 | [`AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2`](AUTH_SERVICE_WORKFLOW_HUMAN_WORK_ITEM_ISSUANCE_V2.md) | implementation | superseded | historical | 单一专用签收客户及切换前受限装配 |
 | [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V4`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V4.md) | implementation | accepted | contracts on main | 已认证直接机机签发独立限额 |
 | [`AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3`](AUTH_SERVICE_MACHINE_TOKEN_RATE_LIMIT_V3.md) | implementation | superseded | historical | 已认证直接机机签发独立限额 |
@@ -94,7 +95,9 @@ Program 或 governance adoption Spec 使用 `implementation_authority: none` 时
 治理采用为 forward-only，不批量迁移历史合同。当前 Architecture authority 状态为：
 
 ```text
-MINIMAL_AUTH_FOUNDATION_V5 = accepted / current / docs/contracts/minimal-auth-v5/MINIMAL_AUTH_FOUNDATION_V5.md
+MINIMAL_AUTH_FOUNDATION_V6 = accepted / current / docs/contracts/minimal-auth-v6/MINIMAL_AUTH_FOUNDATION_V6.md
+MINIMAL_AUTH_FOUNDATION_V5 = superseded / historical
+backlink = MINIMAL_AUTH_FOUNDATION_V6
 MINIMAL_AUTH_FOUNDATION_V4 = superseded / historical
 backlink = MINIMAL_AUTH_FOUNDATION_V5
 MINIMAL_AUTH_FOUNDATION_V3 = superseded / historical
@@ -105,6 +108,7 @@ MINIMAL_AUTH_FOUNDATION_V1 = superseded / historical
 backlink = MINIMAL_AUTH_FOUNDATION_V2
 ```
 
+- [V6](../contracts/minimal-auth-v6/MINIMAL_AUTH_FOUNDATION_V6.md) 整体继承 V5，仅限专用配对的单项本人登录。
 - [V5](../contracts/minimal-auth-v5/MINIMAL_AUTH_FOUNDATION_V5.md) 整体继承 V4，按原生验密结果计量直接机器请求。
 - [V4](../contracts/minimal-auth-v4/MINIMAL_AUTH_FOUNDATION_V4.md) 整体继承 V3，钉住既有运行投影，要求入口证据互斥。
 - [V3](../contracts/minimal-auth-v3/MINIMAL_AUTH_FOUNDATION_V3.md) 整体继承 V2，仅允许本轮专用客户配对与机机分桶，保留完整迁移门禁。
