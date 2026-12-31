@@ -254,7 +254,7 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   const browser = await open(ui);
   const secretHeader = 'Basic ' + Buffer.from(paired.clientId + ':' + passwordProof).toString('base64');
   function send(destination: number, path: string, data?: object, headers = {}) {
-    return new Promise<{ status: number; text: string; cookie?: string; location?: string }>((resolve, reject) => {
+    return new Promise<{ status: number; text: string; cookie?: string; location?: string; referrer?: string }>((resolve, reject) => {
       const secure = destination === transport;
       const payload = data ? secure ? JSON.stringify(data) : new URLSearchParams(data as Record<string, string>).toString() : '';
       const req = request({ ...(secure ? client : { ca: client.ca }), agent: false, host: '127.0.0.1',
@@ -264,7 +264,7 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
         let text = '';
         res.on('data', chunk => { text += chunk; });
         res.on('end', () => resolve({ status: res.statusCode!, text, cookie: res.headers['set-cookie']?.[0].split(';')[0],
-          location: res.headers.location }));
+          location: res.headers.location, referrer: res.headers['referrer-policy'] }));
       });
       req.on('error', reject);
       req.end(payload);
@@ -275,10 +275,12 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   const transaction = JSON.parse(start.text).authorization_transaction_id;
   const form = await send(browser, '/work-item/login?transaction=' + transaction);
   assert.equal(form.status, 200);
+  assert.equal(form.referrer, 'strict-origin');
   const csrf = /name="csrf" value="([a-f0-9]+)"/.exec(form.text)?.[1];
   assert(csrf && form.cookie);
   const headers = { Cookie: form.cookie, Origin: loginOrigin };
   const answer = { transaction, email, password, csrf };
+  assert.equal((await send(browser, '/work-item/login', answer, { ...headers, Origin: 'null' })).status, 403);
   assert.equal((await send(browser, '/work-item/login', { ...answer, csrf: entropy() }, headers)).status, 403);
   const response = await send(browser, '/work-item/login', answer, headers);
   assert.equal(response.status, 303);
@@ -318,7 +320,39 @@ test('isolated PKCE -> pinned mTLS -> attestation and one durable confirmation',
   assert.equal((await prisma.authAudience.findUniqueOrThrow({ where: target })).version, 2);
   const stop = { ...who, id: id(), action: 'stop', approval: entropy(), policy: paired };
   await prisma.authAudience.update({ where: target, data: { version: 1 } });
+  const replacement = () => ({ ...register, action: 'rotate', id: id(), approval: entropy(),
+    policy: { ...paired, clientId: id(), clientCertSha256: entropy(), redirectUri: paired.redirectUri + '/' + id() },
+    previousPolicy: paired, previousStop: stop.id, credentialVerifier: hashClientSecret(entropy()) });
+  const next = replacement();
+  await assert.rejects(apply(next), { status: 409 });
   assert.equal((await apply(stop)).replay, false);
   assert.equal((await apply(stop)).replay, true);
   assert.equal((await pairedPost(false)).status, 403);
+  await assert.rejects(apply({ ...register, policy: next.policy, id: id() }), { status: 409 });
+  await assert.rejects(apply({ ...next, previousStop: id() }), { status: 409 });
+  await assert.rejects(apply({ ...next, previousPolicy: next.policy }), { status: 409 });
+  await assert.rejects(apply({ ...next, credentialVerifier: register.credentialVerifier }), { status: 409 });
+  for (const delta of [{ expiresAt: expiresAt + 1 }, { domainId: id() }, { submit: false },
+    { clientId: paired.clientId }, { clientCertSha256: paired.clientCertSha256 }, { redirectUri: paired.redirectUri }]) {
+    await assert.rejects(apply({ ...next, policy: { ...next.policy, ...delta } }), { status: 409 });
+  }
+  const contenders = [next, replacement()];
+  const settled = await Promise.allSettled(contenders.map(apply));
+  assert.equal(settled.filter(r => r.status === 'fulfilled').length, 1);
+  const winner = contenders[settled.findIndex(r => r.status === 'fulfilled')];
+  assert.equal((await apply(winner)).replay, true);
+  await assert.rejects(apply(replacement()), { status: 409 });
+  assert.equal((await apply(register)).replay, true);
+  assert.equal((await pairedPost(false)).status, 403);
+  assert.equal((await prisma.humanClient.findUniqueOrThrow({ where: { id: registered.id } })).status, 'revoked');
+  const { checkClient, dedicatedPolicy } = await import('../../src/lib/oauth/v1/work-item-client.js');
+  const current = await prisma.$transaction(tx => checkClient(tx, dedicatedPolicy(winner.policy)));
+  assert.equal(current.clientId, winner.policy.clientId);
+  assert.equal(current.audienceGrants.length, 0);
+  const end = { ...stop, id: id(), policy: winner.policy };
+  assert.equal((await apply(end)).replay, false);
+  await assert.rejects(apply(replacement()), { status: 409 });
+  await assert.rejects(prisma.$transaction(tx => checkClient(tx, dedicatedPolicy(winner.policy))));
+  assert.equal((await apply(winner)).replay, true);
+  assert.equal(await prisma.authSecurityAudit.count({ where: { eventType: 'hwi.client.registered' } }), 2);
 });
