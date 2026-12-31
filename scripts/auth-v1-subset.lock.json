@@ -1,0 +1,70 @@
+{
+  "inputs": {
+    "src/cut/index.ts": {
+      "sha256": "ab2629a33df53188fe83e87e08ec3a639acc28f083de029635aeea1fca26eeca",
+      "size": 1168
+    },
+    "src/cut/state-f/approval.ts": {
+      "sha256": "a07905a4862da93e35634bea481abec891eaa0c37d6fdb91b3691e294076877e",
+      "size": 7494
+    },
+    "src/cut/state-f/index.ts": {
+      "sha256": "0c0446df7a96adb2abb2968aeb3f72cd5d9c05ec0f540ef19ab6a497516d8a7d",
+      "size": 7727
+    },
+    "src/cut/state-f/protocol.ts": {
+      "sha256": "deff966508b6ce7e6ddc59de72192c1425cf6bd10db1b3feb426323e9e0b9926",
+      "size": 4884
+    },
+    "src/cut/state-f/snapshot.ts": {
+      "sha256": "d724dbf30d54a54ca796df61b99c8d049f91cd3beebdc4139ef4c3a8f6584cd7",
+      "size": 6011
+    },
+    "src/cut/wti/index.ts": {
+      "sha256": "d6502956f08c408a503f5c3825f97e63e33adc68bd5834652c775245830be32a",
+      "size": 9232
+    },
+    "src/cut/wti/installation.ts": {
+      "sha256": "919e64197005e883211e4a54386db84c3038715555a08be65fa503fec4486717",
+      "size": 8598
+    }
+  },
+  "outputs": {
+    "index.js": {
+      "sha256": "b1883ba9ce5cf905b828a9a4f1165cf5ecfb398e9afb0e72405b7eb2fb043a7e",
+      "size": 1175
+    },
+    "package.json": {
+      "sha256": "b528f4a72d0e5348c094b2adbd68ad3d7712ead4386eebdbe3dd4f59fe4fc8b3",
+      "size": 264
+    },
+    "runtime-contract.json": {
+      "sha256": "eda96bedbb2728ee364d22796f6190707dde08f49fdb7eb076f3b46147198832",
+      "size": 19845
+    },
+    "state-f/approval.js": {
+      "sha256": "b68f43ea4a02f43c2a6673cbf18004b98263835ec8a4c49973f22ed15d8bbedf",
+      "size": 5851
+    },
+    "state-f/index.js": {
+      "sha256": "f7433a156003075867d40d1cd19fe570ce581f513d82c5bfbabeb73077ca094a",
+      "size": 7833
+    },
+    "state-f/protocol.js": {
+      "sha256": "d29bd3415f9919df1b51e67b5249e18fe0a31df0a86f266176429ad357f3ab80",
+      "size": 4719
+    },
+    "state-f/snapshot.js": {
+      "sha256": "df7434861443a81a3dcc07ff8d6aef15258ea41d8ccbb47d9e239da1f2646b49",
+      "size": 5298
+    },
+    "wti/index.js": {
+      "sha256": "f0e7b14f7ce3f91a2ee82b9b08036c963b010ad5ca02fd6d7ac552409763f89c",
+      "size": 9378
+    },
+    "wti/installation.js": {
+      "sha256": "250c48b3898a4458911129dd872944a6dab6ed1f22c7ae927846dffe35ab467e",
+      "size": 6766
+    }
+  }
+}
