@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { schemaFiles } from '../../prisma/schema-files.js';
 
-const schemaFile = path.resolve(process.cwd(), 'prisma', 'schema.prisma');
 const migrationFile = path.resolve(
   process.cwd(),
   'prisma',
@@ -11,7 +11,6 @@ const migrationFile = path.resolve(
   '20260718000100_minimal_auth_v1_additive',
   'migration.sql',
 );
-const schema = fs.readFileSync(schemaFile, 'utf8');
 const migration = fs.readFileSync(migrationFile, 'utf8');
 const ownerlessMigration = fs.readFileSync(
   path.resolve(
@@ -42,7 +41,10 @@ function physicalLineCount(text: string): number {
 }
 
 test('V1 Prisma and migration files stay within the repository line limit', () => {
-  assert.ok(physicalLineCount(schema) <= 500, 'prisma/schema.prisma exceeds 500 lines');
+  for (const file of schemaFiles) {
+    const schema = fs.readFileSync(path.resolve('prisma', file), 'utf8');
+    assert.ok(physicalLineCount(schema) <= 500, `prisma/${file} exceeds 500 lines`);
+  }
   assert.ok(physicalLineCount(migration) <= 500, 'V1 migration exceeds 500 lines');
   assert.ok(physicalLineCount(legacyExchange) <= 500, 'Legacy OBO module exceeds 500 lines');
   assert.ok(physicalLineCount(legacyExchangeTest) <= 500, 'Legacy OBO test exceeds 500 lines');

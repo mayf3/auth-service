@@ -116,6 +116,10 @@
       "owner": "service"
     },
     {
+      "path": "prisma.config.ts",
+      "owner": "entrypoints"
+    },
+    {
       "path": "scripts",
       "owner": "operations"
     },
